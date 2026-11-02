@@ -16,9 +16,20 @@
         <choice value="glass"/>
       </choices>
       <default>'black'</default>
-      <summary>The island's look</summary>
-      <description>black: Isle's own black island. glass: dark glass over what is behind it, blurred, as Blur my Shell draws GNOME's menus.</description>
+      <summary>The island's look, up to 1.5.0</summary>
+      <description>black: Isle's own black island. glass: dark glass over what is behind it. Read once: a glass choice made then turns the glass switch on, which owns the look since.</description>
     </key>
+    <key name="clock-format" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="24h"/>
+        <choice value="12h"/>
+      </choices>
+      <default>'system'</default>
+      <summary>The island's clock</summary>
+      <description>system: as GNOME's own clock is set. 24h: 20:40. 12h: 8:40 PM, with AM or PM. Every time Isle shows follows it.</description>
+    </key>
+
     <key name="appearance" type="s">
       <choices>
         <choice value="isle"/>
@@ -37,13 +48,14 @@
       <range min="0" max="100"/>
       <default>30</default>
       <summary>Glass tint</summary>
-      <description>How dark the tint over the island colour is. 0 is light, 100 is dark. It does not change the blur.</description>
+      <description>With Glass on: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark smoked glass, as GNOME's menus), the smoke in the island colour. Still blurred either way; the blur is glass-refraction's.</description>
     </key>
     <key name="glass-refraction" type="i">
       <range min="0" max="100"/>
       <default>45</default>
       <summary>Liquid glass</summary>
-      <description>How much what is behind the glass is refracted. Low is clearer, high is glassier.</description>
+      <description>How much what is behind the glass is refracted: the blur's radius, from 2 px at 0 to 48 px at 100. Low is clearer, high is glassier.</description>
+
     </key>
     <key name="glass-top-bar" type="b">
       <default>false</default>
@@ -69,7 +81,7 @@
     <key name="island-in-top-bar" type="b">
       <default>true</default>
       <summary>Closed island inside the top bar</summary>
-      <description>Like a notch: the top bar is as tall as the closed island, so it never covers windows. Alerts and the open island still hang below it for a moment.</description>
+      <description>Like a notch: the top bar is as tall as the closed island (plus the space below it), so it never covers windows. Alerts and the open island still hang below it for a moment.</description>
     </key>
     <key name="lyrics-online" type="b">
       <default>true</default>
@@ -118,6 +130,11 @@
       <default>30</default>
       <summary>Island height</summary>
       <description>How far the closed island hangs below the top bar, in pixels, when it is not inside the top bar.</description>
+    </key>
+    <key name="notch-gap" type="b">
+      <default>true</default>
+      <summary>Space below the island</summary>
+      <description>With the closed island inside the top bar: the top bar is a little taller than the island, so the island stops just short of the windows below. Off, they are the same height. It shows on a see-through or grey bar.</description>
     </key>
     <key name="replace-osd" type="b">
       <default>true</default>

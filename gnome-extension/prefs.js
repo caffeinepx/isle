@@ -30,7 +30,7 @@ const SAVE_DELAY_MS = 400;
 
 // Runs in a process of its own when Settings opens, never inside GNOME Shell.
 export default class IslePreferences extends ExtensionPreferences {
-    // Island, Clipboard, Focus Timer, Assistant, AI Usage and About, in that order.
+    // Island, Clipboard, Timer, Assistant, AI Usage and About, in that order.
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         window.set_default_size(560, 680);
@@ -157,7 +157,7 @@ export default class IslePreferences extends ExtensionPreferences {
                 'computer (Set up downloads it, once); the request goes to the AI you pick, with your ' +
                 'own sign-in and plan.',
         });
-        group.add(switchRow(settings, 'voice-assistant', 'AI assistant',
+        group.add(switchRow(settings, 'voice-assistant', 'AI Assistant',
             'The shortcut and the ✦ in the open island. Off: Isle never asks an AI'));
         group.add(shortcutRow(settings, 'voice-shortcut', 'Shortcut', 'Opens the assistant and listens'));
 
@@ -288,6 +288,10 @@ export default class IslePreferences extends ExtensionPreferences {
         });
         history.add(switchRow(settings, 'clipboard-history', 'Keep clipboard history',
             'Text, links, images and files you copy. Passwords from password managers are never kept.'));
+        history.add(choiceRow(settings, 'super-v', 'Super+V', 'GNOME’s calendar shortcut', [
+            ['isle', 'Isle’s clipboard history'],
+            ['gnome', 'GNOME’s calendar and notifications'],
+        ]));
         const clear = new Adw.ActionRow({title: 'Clear history', subtitle: 'Pinned items are kept'});
         const clearButton = new Gtk.Button({label: 'Clear…', valign: Gtk.Align.CENTER});
         clearButton.connect('clicked', () => confirmClear(window));
@@ -333,9 +337,20 @@ export default class IslePreferences extends ExtensionPreferences {
         const inside = switchRow(settings, 'island-in-top-bar', 'Island inside the top bar',
             'Like a notch: the closed island never covers windows');
         look.add(inside);
+        // One of the two, as the island sits: below the bar, or inside it.
         const depth = spinRow(settings, 'notch-depth', 'Island height', 'How far the closed island hangs below the top bar, in pixels', 24, 40);
-        settings.bind('island-in-top-bar', depth, 'sensitive', Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
+        settings.bind('island-in-top-bar', depth, 'visible', Gio.SettingsBindFlags.GET | Gio.SettingsBindFlags.INVERT_BOOLEAN);
         look.add(depth);
+        const gap = switchRow(settings, 'notch-gap', 'Space below the island',
+            'A little room between the closed island and the windows below');
+        settings.bind('island-in-top-bar', gap, 'visible', Gio.SettingsBindFlags.GET);
+        look.add(gap);
+        look.add(choiceRow(settings, 'clock-format', 'Clock', 'The time in the island and its pages', [
+            ['system', 'As GNOME'],
+            ['24h', '24-hour (20:40)'],
+            ['12h', '12-hour (8:40 PM)'],
+        ]));
+        look.add(switchRow(settings, 'privacy-indicators', 'Privacy indicators', 'Dots when the camera, microphone or screen sharing is in use'));
         look.add(choiceRow(settings, 'island-monitor', 'Display', 'With more than one display, where the island is', [
             ['primary', 'Main display'],
             ['active', 'Display in use'],
@@ -379,11 +394,6 @@ export default class IslePreferences extends ExtensionPreferences {
         const eventMinutes = spinRow(settings, 'event-alert-minutes', 'Minutes before an event', null, 1, 60);
         settings.bind('event-alerts', eventMinutes, 'sensitive', Gio.SettingsBindFlags.GET);
         alerts.add(eventMinutes);
-        alerts.add(choiceRow(settings, 'super-v', 'Super+V', 'GNOME’s calendar shortcut', [
-            ['isle', 'Isle’s clipboard history'],
-            ['gnome', 'GNOME’s calendar and notifications'],
-        ]));
-        alerts.add(switchRow(settings, 'privacy-indicators', 'Privacy indicators', 'Dots when the camera, microphone or screen sharing is in use'));
         alerts.add(switchRow(settings, 'track-peek', 'New song', 'Briefly show the song when the track changes'));
         alerts.add(switchRow(settings, 'lyrics-online', 'Lyrics', 'Look up the playing song’s lyrics on LRCLIB'));
         alerts.add(switchRow(settings, 'chimes', 'Sounds', 'Chime when a focus session or break ends, and for reminders'));
@@ -404,7 +414,7 @@ export default class IslePreferences extends ExtensionPreferences {
 
     // Lengths live in isled, so this page needs it running; changes are saved as typing pauses.
     _timerPage(settings, window) {
-        const page = new Adw.PreferencesPage({title: 'Focus Timer', icon_name: 'alarm-symbolic'});
+        const page = new Adw.PreferencesPage({title: 'Timer', icon_name: 'alarm-symbolic'});
         const focus = new Adw.PreferencesGroup({title: 'While Focusing'});
         focus.add(switchRow(settings, 'focus-dnd', 'Do Not Disturb', 'Silence notifications during focus sessions, and restore them afterwards'));
         page.add(focus);
@@ -756,7 +766,7 @@ function amountRow(settings, {key, title, low, high, describe}) {
 const PAGES = [
     ['music', 'Music', 'audio-x-generic-symbolic', 'The player and lyrics, and the song in the closed island'],
     ['notifications', 'Notifications', 'preferences-system-notifications-symbolic', 'The list to look back at, and its unread dot; alerts show either way'],
-    ['focus', 'Focus', 'alarm-symbolic', 'The Pomodoro timer'],
+    ['focus', 'Timer', 'alarm-symbolic', 'Pomodoro focus sessions and breaks'],
     ['reminders', 'Reminders', 'object-select-symbolic', 'Your to-do list'],
     ['shelf', 'Shelf', 'edit-paste-symbolic', 'Clipboard history (Super+V) and the files tray'],
     ['calendar', 'Calendar', 'x-office-calendar-symbolic', 'The month, its events and world clocks'],
@@ -872,7 +882,7 @@ function worldClocksGroup(settings, window) {
                 const when = [WorldClocks.dayText(timezone, now), WorldClocks.offsetText(timezone, now) || 'Same time as here']
                     .filter(Boolean).join(' · ');
                 row.subtitle = [country, when].filter(Boolean).join(' · ');
-                time.label = now.to_timezone(timezone).format(useTwelveHour() ? '%l:%M %p' : '%H:%M').trim();
+                time.label = now.to_timezone(timezone).format(useTwelveHour(settings) ? '%l:%M %p' : '%H:%M').trim();
             };
             tick();
             ticks.push(tick);
@@ -910,8 +920,11 @@ function worldClocksGroup(settings, window) {
     return group;
 }
 
-/** Whether GNOME's clock is set to 12 hours. */
-function useTwelveHour() {
+/** Whether times show with a 12-hour clock: as Isle's Clock setting says, else as GNOME's clock. */
+function useTwelveHour(settings) {
+    const format = settings.get_string('clock-format');
+    if (format !== 'system')
+        return format === '12h';
     return new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_string('clock-format') === '12h';
 }
 
