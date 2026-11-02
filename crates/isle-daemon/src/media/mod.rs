@@ -206,7 +206,7 @@ impl MediaService {
         self.wish(Wish::Player(name.to_owned()))
     }
 
-    /// Whether lyrics are looked up online (LRCLIB); off, the lyrics say so instead.
+    /// Whether lyrics are looked up online (Unison, lrc.red, LRCLIB, KuGou); off, the lyrics say so instead.
     fn set_lyrics(&self, enabled: bool) -> fdo::Result<()> {
         self.wish(Wish::Lyrics(enabled))
     }

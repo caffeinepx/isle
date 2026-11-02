@@ -1065,6 +1065,7 @@ name = "isle-daemon"
 version = "1.5.3"
 dependencies = [
  "anyhow",
+ "base64",
  "chrono",
  "dirs",
  "env_logger",

@@ -5,6 +5,7 @@
 // With lyrics on, a wider island with synced lyrics on the right. See docs/product-spec.md, section 5.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -279,6 +280,14 @@ class MediaPage extends Page {
         controls.add_child(transport);
         controls.add_child(this._modeButton('audio', 'isle-output', 'Volume and output', false));
         side.add_child(controls);
+        // Where the lines came from (lrc.red's terms ask for the credit); a click opens the service's page.
+        this._lyricsSource = new St.Button({style_class: 'isle-lyrics-source', x_align: Clutter.ActorAlign.CENTER, visible: false});
+        this._lyricsSource.connect('clicked', () => {
+            const url = this._lyricsSourceUrl;
+            if (url)
+                Gio.AppInfo.launch_default_for_uri(url, null);
+        });
+        side.add_child(this._lyricsSource);
 
         this._lyricsPane = new LyricsPane(this);
         layout.add_child(side);
@@ -419,8 +428,19 @@ class MediaPage extends Page {
         for (const scrubber of this._scrubbers)
             scrubber.reactive = nowPlaying.can_seek && nowPlaying.length_us > 0;
         this._lyricsPane.update();
+        this._syncSource();
         this._syncBars();
         this._tickProgress();
+    }
+
+    /** Credits the service the lines came from, while there are lines. */
+    _syncSource() {
+        const {lyrics} = this.daemon.state;
+        const source = ['synced', 'plain'].includes(lyrics?.status) ? lyrics.source : null;
+        this._lyricsSourceUrl = source?.url ?? null;
+        this._lyricsSource.visible = Boolean(source);
+        if (source)
+            this._lyricsSource.label = `Lyrics from ${source.name}`;
     }
 
     /** The switch to the next running player, after the one shown; hidden with only one. */

@@ -31,10 +31,10 @@ that played last. Another player starting to play ends the pick.
 | `SetPosition(x position_us)` | | Seek to an absolute position. |
 | `Raise()` | | Bring the player's window to the front. |
 | `Choose(s name)` | | Show and control the player `name` (from `Players`). |
-| `SetLyrics(b enabled)` | | Look lyrics up online (LRCLIB), or not; off, `Lyrics` says `off`. The extension sends its setting whenever isled appears. |
+| `SetLyrics(b enabled)` | | Look lyrics up online (Unison, lrc.red, LRCLIB, then KuGou), or not; off, `Lyrics` says `off`. The extension sends its setting whenever isled appears. |
 | `SetWatching(b watching)` | | While on, read the active player at once and then every second it plays (every 0.35 s to confirm a read that fell behind or while it buffers, every 0.5 s after a read that was off or while a new speed is measured, every 10 s after a read failed). The extension turns it on only while the open island shows the position (the player or lyrics), and sends it again whenever isled appears; off, isled sets no timer at all. |
 | `NowPlaying` | `s` | `{available, identity, desktop_entry, status, title, artist, album, art_path, length_us, position_us, sampled_at_ms, rate, can_go_next, can_go_previous, can_play_pause, can_seek}` |
-| `Lyrics` | `s` | `{track, status, lines: [{time_ms, text}]}`; `status` is `none`, `loading`, `synced`, `plain` (lines have `time_ms` -1), `instrumental`, `not_found`, `error` (LRCLIB could not be reached), `unavailable` (LRCLIB answered but is busy or failing) or `off` (turned off with `SetLyrics`); isled retries `error` and `unavailable` on its own. |
+| `Lyrics` | `s` | `{track, status, lines: [{time_ms, text}], source?: {name, url}}`; `status` is `none`, `loading`, `synced`, `plain` (lines have `time_ms` -1), `instrumental`, `not_found`, `error` (a lyrics service could not be reached and none had them), `unavailable` (a service answered but is busy or failing, and none had them) or `off` (turned off with `SetLyrics`); isled retries `error` and `unavailable` on its own. The services are asked in turn (Unison, lrc.red, LRCLIB, KuGou): synced lines from any before plain lines from any; `source` names the one the lines came from, to credit on the page. |
 | `Players` | `s` | `[{name, identity, desktop_entry, playing, active}]`, sorted by name; empty unless two or more players run. |
 
 The position is sampled when something changes, and while watched (see

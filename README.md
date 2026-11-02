@@ -57,7 +57,7 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/lyrics.png" alt="Synced lyrics" width="100%"><br>
-<b>Synced lyrics</b> from <a href="https://lrclib.net">LRCLIB</a>: the line being sung large and bright, pauses as breathing dots. The island widens and takes the cover's colour; click a line to jump to it.
+<b>Synced lyrics</b> from <a href="https://betterlyrics.org">Unison</a>, <a href="https://lrc.red">lrc.red</a>, <a href="https://lrclib.net">LRCLIB</a> or <a href="https://www.kugou.com">KuGou</a>, whichever has them first: the line being sung large and bright, pauses as breathing dots. The island widens and takes the cover's colour; click a line to jump to it.
 </td>
 </tr>
 <tr>
@@ -525,7 +525,7 @@ camera or the microphone itself.
 Isle has no server and no telemetry; your clipboard history, reminders,
 events, timer, app usage and the assistant's chats stay in
 `~/.local/share/isle`, and speech is recognised on this computer. It goes
-online only for synced lyrics ([LRCLIB](https://lrclib.net)) and cover art,
+online only for synced lyrics ([Unison](https://betterlyrics.org), [lrc.red](https://lrc.red), [LRCLIB](https://lrclib.net), [KuGou](https://www.kugou.com)) and cover art,
 once per song (lyrics can be turned off in Settings); your Claude plan's
 usage (`api.anthropic.com`, with
 Claude Code's own sign-in); a look for a newer Isle on GitHub at most once a
@@ -548,8 +548,8 @@ Wayland this is required once). Then check that it is enabled:
 
 **Music or lyrics do not show.** Check that the background service runs:
 `systemctl --user status isled`, and read its log with
-`journalctl --user -u isled -f`. Songs LRCLIB does not know show "No lyrics
-found"; a busy service retries on its own.
+`journalctl --user -u isled -f`. Songs none of the lyrics services knows show "No lyrics
+for this song"; a busy service retries on its own.
 
 **Files cannot be dragged in or out.** The release package includes the
 drag-and-drop helper; when building from source, install `libgtk-4-dev`
@@ -659,7 +659,7 @@ for more details.
 
 The bundled [Inter](https://rsms.me/inter/) typeface (`data/fonts`) is under
 the [SIL Open Font License 1.1](data/fonts/Inter-LICENSE.txt). Lyrics come
-from [LRCLIB](https://lrclib.net). The Claude and OpenAI logos on the AI usage page
+from [Unison](https://betterlyrics.org), [lrc.red](https://lrc.red), [LRCLIB](https://lrclib.net) and [KuGou](https://www.kugou.com), credited on the lyrics page. The Claude and OpenAI logos on the AI usage page
 come from [Simple Icons](https://simpleicons.org) (CC0); they are trademarks of
 Anthropic and OpenAI, shown only to name their plans. The assistant's face
 takes its expressions from [bloub](https://github.com/jeremy-prt/bloub) by

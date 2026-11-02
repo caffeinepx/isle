@@ -25,6 +25,8 @@ publish = false
 isle-core = { path = "crates/isle-core" }
 
 anyhow = "1"
+# Decodes KuGou's lyrics files; already in the tree through ureq.
+base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 dirs = "6"
 # Plain log lines: the journal adds the time, and filters are simple module names.

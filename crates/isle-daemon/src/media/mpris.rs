@@ -874,7 +874,7 @@ impl Watcher {
         });
     }
 
-    /// Shows a lookup's result and schedules a retry if it failed (offline, LRCLIB busy).
+    /// Shows a lookup's result and schedules a retry if it failed (offline, a lyrics service busy).
     /// A track that simply has no lyrics is not retried until it next starts.
     async fn lyrics_done(&mut self, lookup: u64, lyrics: Lyrics) {
         if lookup != self.lyrics_lookup {

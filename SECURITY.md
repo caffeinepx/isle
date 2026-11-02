@@ -44,7 +44,7 @@ connects to the network only for these:
 
 | What | Where to | What is sent |
 |---|---|---|
-| Synced lyrics | [LRCLIB](https://lrclib.net) (`lrclib.net/api`) | The playing song's title, artist, album and length, once per song (then cached) |
+| Synced lyrics | In turn, until one has them: [Unison](https://betterlyrics.org) (`unison.betterlyrics.org`), [lrc.red](https://lrc.red), [LRCLIB](https://lrclib.net) (`lrclib.net/api`) and [KuGou](https://www.kugou.com) (`lyrics.kugou.com`) | The playing song's title, artist, album and length, once per song (then cached), with a User-Agent naming Isle and its GitHub page, as lrc.red's terms ask |
 | Cover art | The address the music player gives for the song's cover | A plain download of that picture, once per song (then cached) |
 | Claude plan usage | `api.anthropic.com/api/oauth/usage` | Claude Code's own sign-in token, read from Claude Code's credentials; Isle never signs in or refreshes it. Off when AI usage, or Claude in it, is turned off |
 | ChatGPT plan usage | `chatgpt.com/backend-api/wham/usage` | Codex's own sign-in token and account id, read from Codex's `auth.json`; Isle never signs in or refreshes it. Off when AI usage, or ChatGPT in it, is turned off |
