@@ -2,7 +2,7 @@
 // Copyright (C) 2026 zickrian
 
 // The shelf's Files tab. The `isle-shelf` helper draws it over this view for drag and
-// drop; both look the same tile for tile, so the hand-over cannot be seen.
+// drop; both look the same tile for tile, so the hand-over cannot be seen. The names are only ever drawn here.
 
 import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
@@ -13,7 +13,8 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {VERTICAL, onUiScale, px, uiScale} from '../compat.js';
-import {icon, iconButton, label} from '../widgets.js';
+import {isShelfCopy} from '../downloads.js';
+import {Lines, icon, iconButton, label} from '../widgets.js';
 
 /** The shelf holds this many files (as isled enforces). */
 export const SHELF_CAPACITY = 6;
@@ -22,9 +23,8 @@ export const SHELF_CAPACITY = 6;
 const TILE_WIDTH = 84;
 const PREVIEW_SIZE = 52;
 const ICON_SIZE = 46;
+/** The ×'s disc, as the helper's (crates/isle-shelf/src/style.css). */
 const REMOVE_SIZE = 18;
-/** The ×'s disc as the helper draws it: GTK puts its 1.5 px border outside the 18 px. */
-const REMOVE_DISC = REMOVE_SIZE + 3;
 const NAME_WIDTH = 76;
 /** The preview's square plus room above it for the ×. */
 const FRAME_HEIGHT = PREVIEW_SIZE + 6;
@@ -43,9 +43,34 @@ const ZONE_GLOW = [[0.43, 0.48, 1], [0.54, 0.36, 1]];
 const ZONE_GLOW_ALPHA = [0.45, 0.12];
 const FILES_TYPE = 'x-special/gnome-copied-files';
 
-/** The tiles and drop zone St draws itself, seen whenever the helper window isn't over them. */
-export const FilesView = GObject.registerClass(
-class FilesView extends St.Widget {
+/** Pango's line separator: a line break that keeps the name one paragraph, centred line by line. */
+const LINE_BREAK = '\u2028';
+
+/** `name` for `label`, `width` wide: one too long for a line whose name before the extension fits breaks after the
+ * dot ("MuriSugi12." over "txt"), not inside the word ("MuriSugi12.t-" over "xt"); any other as it is. */
+function splitAtExtension(label, name, width) {
+    const dot = name.lastIndexOf('.');
+    if (dot <= 0 || dot === name.length - 1)
+        return name;
+    const layout = label.clutter_text.get_layout().copy();
+    layout.set_width(-1);
+    const widthOf = text => {
+        layout.set_text(text, -1);
+        return layout.get_pixel_size()[0];
+    };
+    if (widthOf(name) <= width || widthOf(name.slice(0, dot + 1)) > width)
+        return name;
+    return `${name.slice(0, dot + 1)}${LINE_BREAK}${name.slice(dot + 1)}`;
+}
+
+/** How fast the ↓ shows and goes with the pointer. */
+const SAVE_FADE_MS = 120;
+
+// The tiles and drop zone St draws itself, seen whenever the helper window isn't over them. Signals:
+// `save` (uri) for ↓ on a file the Shelf keeps itself.
+export const FilesView = GObject.registerClass({
+    Signals: {'save': {param_types: [GObject.TYPE_STRING]}},
+}, class FilesView extends St.Widget {
     /** `thumbnails` loads the previews and keeps them while the files stay. */
     _init(daemon, thumbnails) {
         super._init({
@@ -123,7 +148,7 @@ class FilesView extends St.Widget {
         }, {now: false});
     }
 
-    /** While the helper window covers this tab, show nothing of its own so the two never mix. */
+    /** While the helper's window covers this tab, its pictures and × are the window's (see `update`). */
     set helperActive(active) {
         if (active === this._helperActive)
             return;
@@ -238,9 +263,11 @@ class FilesView extends St.Widget {
         this._syncZone();
         this._tiles.visible = items.length > 0;
         this._empty.visible = items.length === 0;
-        // Under the helper's window the tiles stay laid out but unseen (hidden, the tab would shrink and the
-        // window go, blinking). The empty shelf's words are only drawn here: the helper's are see-through.
-        this._tiles.opacity = this._helperActive ? 0 : 255;
+        // Under the helper's window each tile's picture and × stay laid out but unseen (hidden, the tab would shrink
+        // and the window go, blinking): the window draws them. The names are only ever drawn here, as the empty
+        // shelf's words: GTK breaks and draws text its own way, and a name changing as the window came in blinked.
+        for (const tile of this._tileFor.values())
+            tile._frame.opacity = this._helperActive ? 0 : 255;
         this._updateEmptyText();
     }
 
@@ -307,9 +334,22 @@ class FilesView extends St.Widget {
         });
         const remove = iconButton('isle-close-symbolic', 'isle-shelf-remove',
             () => this._daemon.call('shelf', 'Remove', item.uri), {size: 10, accessibleName: 'Remove from the shelf'});
-        remove.set_size(px(REMOVE_DISC), px(REMOVE_DISC));
+        remove.set_size(px(REMOVE_SIZE), px(REMOVE_SIZE));
 
-        const tile = this._tileBox(this._frame(preview, {copied, remove}), item.name);
+        // Files the Shelf keeps itself (sent from the phone, a clipboard picture): ↓ saves one into Downloads,
+        // shown under the pointer, mirroring the ×.
+        const save = isShelfCopy(item.uri) ? iconButton('isle-save-symbolic', 'isle-shelf-remove isle-shelf-save',
+            () => this.emit('save', item.uri), {size: 10, accessibleName: 'Save to Downloads'}) : null;
+        save?.set_size(px(REMOVE_SIZE), px(REMOVE_SIZE));
+        save?.set({opacity: 0, reactive: false});
+        const tile = this._tileBox(this._frame(preview, {copied, remove, save}), item.name);
+        if (save) {
+            tile.connect('notify::hover', () => {
+                save.reactive = tile.hover;
+                save.remove_transition('opacity');
+                save.ease({opacity: tile.hover ? 255 : 0, duration: SAVE_FADE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            });
+        }
         tile.accessible_name = item.name;
         tile.connect('clicked', () => this._onClicked(item, copied));
 
@@ -333,7 +373,7 @@ class FilesView extends St.Widget {
     }
 
     /** The preview (with `copied` over it) and room for the × over its corner. */
-    _frame(preview, {copied = null, remove = null} = {}) {
+    _frame(preview, {copied = null, remove = null, save = null} = {}) {
         const scale = uiScale();
         const frame = new St.Widget({layout_manager: new Clutter.FixedLayout(), width: TILE_WIDTH * scale, height: FRAME_HEIGHT * scale});
         const left = (TILE_WIDTH - PREVIEW_SIZE) / 2;
@@ -346,6 +386,11 @@ class FilesView extends St.Widget {
             // Its centre a few pixels inside the preview's corner.
             remove.set_position((left + PREVIEW_SIZE - REMOVE_SIZE + 6) * scale, 0);
         }
+        if (save) {
+            frame.add_child(save);
+            // The ×'s place mirrored, over the preview's other corner.
+            save.set_position((TILE_WIDTH - (left + PREVIEW_SIZE - REMOVE_SIZE + 6) - REMOVE_SIZE) * scale, 0);
+        }
         return frame;
     }
 
@@ -353,22 +398,28 @@ class FilesView extends St.Widget {
     _tileBox(frame, name) {
         const box = new St.BoxLayout({...VERTICAL, style_class: 'isle-shelf-tile-box'});
         box.add_child(frame);
-        const text = label(name, 'isle-shelf-name', {width: px(NAME_WIDTH), x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER, y_expand: true});
+        const text = label(name, 'isle-shelf-name', {width: px(NAME_WIDTH), y_align: Clutter.ActorAlign.FILL});
         // Two lines ("Alex Morgan / CV.pdf" whole); only a longer name loses its middle.
         text.clutter_text.set({line_wrap: true, line_wrap_mode: Pango.WrapMode.WORD_CHAR,
             line_alignment: Pango.Alignment.CENTER, ellipsize: Pango.EllipsizeMode.MIDDLE});
+        // Measured in the label's own font, known once styled.
+        text.connect_after('style-changed', () => (text.text = splitAtExtension(text, name, px(NAME_WIDTH))));
         // Two lines' room, a shorter name in its middle, as the helper's (crates/isle-shelf).
+        // The label is given its lines' height whole: on GNOME 50 and later it measures one, and a long name showed on
+        // one line here but two in the helper's window.
         const lines = new St.Widget({style_class: 'isle-shelf-name-lines', layout_manager: new Clutter.BinLayout()});
-        lines.add_child(text);
+        lines.add_child(new Lines(text, 2, {x_expand: false, x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER}));
         box.add_child(lines);
-        return new St.Button({
+        const button = new St.Button({
             style_class: 'isle-shelf-tile',
             child: box,
             can_focus: true,
             width: px(TILE_WIDTH),
             y_align: Clutter.ActorAlign.CENTER,
         });
+        button._frame = frame;
+        return button;
     }
 
     // Clicks

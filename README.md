@@ -63,7 +63,7 @@ appear in the same place instead of in the middle of the screen.
 <tr>
 <td width="50%" valign="top">
 <img src="docs/images/call.png" alt="A Google Meet call in the island: its length, mute and open" width="100%"><br>
-<b>Calls</b> in WhatsApp, Telegram, Meet or any app or browser: the closed island shows a green phone beside the time, and the Call page how long the call has lasted. Open it to see the call live (you and whoever you call) while you work in other windows, mute your microphone, or jump back to the call.
+<b>Calls</b> in WhatsApp, Telegram, Discord, Zoom, Meet and other call apps or call pages in a browser: the closed island shows a green phone beside the time, and the Call page how long the call has lasted. Open it to see the call live (you and whoever you call) while you work in other windows, mute your microphone, or jump back to the call.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/focus.png" alt="Timer page: the timer's ring, the work and break lengths, and Start" width="100%"><br>
@@ -77,7 +77,7 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/clipboard.png" alt="Clipboard history" width="100%"><br>
-<b>Shelf.</b> A clipboard history of text, links, images and files (search, filter, pin; Super+V to paste), and a files tray: drop files on the island, then drag them into any app or click one to copy it, ready to paste into a chat.
+<b>Shelf.</b> A clipboard history of text, links, images and files (search, filter, pin; paste from the keyboard with Super+V given to it), and a files tray: drop files on the island, then drag them into any app or click one to copy it, ready to paste into a chat. Press <b>Phone</b> and scan the QR code to save the Shelf's files on your phone, or send photos and files from it to the Shelf, in the phone's browser: same Wi-Fi, no app, nothing through the internet. ↓ on a file the phone sent saves it into Downloads.
 </td>
 </tr>
 <tr>
@@ -97,7 +97,7 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/voice.png" alt="The voice assistant at work: what it heard, and the step it is on, finding jazz on Spotify" width="100%"><br>
-<b>Voice assistant.</b> Press Super+I and ask, in English or Indonesian: play a song, find a file, put windows side by side, add a reminder, explain why the laptop is slow. It works as an agent: a request with several steps is done one after another, each step checked, with the AI you already use (Claude Code, Codex, Grok or Antigravity).
+<b>Voice assistant.</b> Press Super+I and ask, in English or Indonesian: play a song, find a file, put windows side by side, add a reminder, explain why the laptop is slow. It works as an agent: a request with several steps is done one after another, each step checked, with the AI you already use (Claude Code, Codex, Grok, opencode or Antigravity).
 </td>
 </tr>
 <tr>
@@ -123,7 +123,7 @@ appear in the same place instead of in the middle of the screen.
 <tr>
 <td width="50%" valign="top">
 <img src="docs/images/alerts.png" alt="The closed island with a song and the focus timer, then alerts for a meeting with Join, Claude Code asking to run a command, a notification with Reply, and charging" width="100%"><br>
-<b>Alerts</b> for volume, brightness, Caps Lock, charging, low battery, Bluetooth devices with their battery, going offline, reminders, meetings about to start, AI plan limits and GNOME notifications with their buttons, in the same place instead of the middle of the screen. Hold the pointer on one to keep it, with a × on its icon to put it away (or swipe up). Isle's own icons move once as they appear: the bolt pulses, the bell sways, rings sweep and count up.
+<b>Alerts</b> for volume, brightness, Caps Lock, charging, low battery, Bluetooth devices with their battery (and, if you like, as theirs runs low), going offline, reminders, meetings about to start, AI plan limits and GNOME notifications with their buttons, in the same place instead of the middle of the screen. Hold the pointer on one to keep it, with a × on its icon to put it away (or swipe up). Isle's own icons move once as they appear: the bolt pulses, the bell sways, rings sweep and count up.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/approvals.png" alt="Claude Code asking to run npm run build, with Deny, Allow and Always; then Allowed" width="100%"><br>
@@ -137,23 +137,25 @@ appear in the same place instead of in the middle of the screen.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/glass.png" alt="The music page in the glass island, the wallpaper behind it showing through, blurred" width="100%"><br>
-<b>Glass.</b> The island in clear dark glass instead of black, if you prefer: what is behind it shows through, blurred, as you work. Choose it in Settings → Island → Appearance.
+<b>Glass.</b> The island in clear glass instead of black, if you prefer: what is behind it shows through, blurred, as you work. Choose it in Settings → Island → Appearance.
 </td>
 </tr>
 </table>
 
-Also: privacy dots while the camera, microphone or screen sharing is in use,
-a recording timer with a stop button, and a slim glass top bar that leaves
-your windows uncovered.
+Also: a Devices page with each connected Bluetooth device's battery (off
+until you turn it on), privacy dots while the camera, microphone or screen
+sharing is in use, a recording timer with a stop button, and a slim glass top
+bar that leaves your windows uncovered.
 
 ## Requirements
 
 - **GNOME Shell 46 to 51** (Ubuntu 24.04 to 26.10, Fedora 40 to 45,
   Debian 13, …), on a 64-bit Intel or AMD PC (x86_64). Check with
   `gnome-shell --version`.
-- `curl`, which most systems have. Install as yourself, not with `sudo`.
+- `curl`, which most systems have (if not: `sudo apt install curl`). Install
+  Isle as yourself, not with `sudo`.
 - For the voice assistant (optional): a microphone and
-  one of Claude Code, Codex, Grok or Antigravity signed in (Codex and the npm
+  one of Claude Code, Codex, Grok, opencode or Antigravity signed in (Codex and the npm
   install of Claude Code need Node.js 18 or newer); see
   [Voice assistant](#voice-assistant).
 
@@ -264,7 +266,9 @@ cd isle
 | Rest the pointer on an alert | Keep it until the pointer leaves |
 | Swipe up or down on an alert (touchpad) | Put it away, or open it |
 | Right-click the notch | Put an alert away; else bring the call, or the music player, to the front |
-| Super+V | Open the clipboard history with search ready; Enter pastes |
+| Super+V | Open the Calendar page (or the clipboard history, search ready, Enter pastes: Settings → Island → Shortcuts) |
+| Ctrl+Tab, Ctrl+1–9 | In the island opened from the keyboard: the next page, or the first to ninth tab |
+| Your own shortcut for a page | Open the island on that page from anywhere (Settings → Island → Shortcuts) |
 | Drag a file towards the notch | Open the files tray to drop it |
 | Super+I | Ask the voice assistant; press again to finish speaking, or after an answer to ask more. Start typing (or click the keyboard) to type the request instead |
 | Enter or Esc on the assistant's card | Run or Deny the command it shows |
@@ -287,23 +291,25 @@ stops, a warning shows in the closed island; click it to start it again.
 Click the gear right of the clock in the open island (or Isle's gear in the
 **Extensions** app):
 
-- **Island:** Isle's own black island, or Glass, clear dark glass that shows what
-  is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black;
-  a little space below the island inside the bar (on by default); a 24- or 12-hour clock (or as GNOME's); privacy dots; which pages the open island has (Music,
-  Notifications, Timer, Reminders, Shelf, Calendar, Apps, AI Usage) and whether it
-  has the AI assistant at all; world clocks, and their cities;
+- **Island:** Isle's own black island, or Glass, clear glass that shows what
+  is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black, and black anyway while a window reaches it (off by default);
+  the island's shape, a notch joined to the top or a pill floating free;
+  a little space below the island inside the bar (on by default); auto-hide (always, with a top bar that hides, or beside maximized windows; off by default); a 24- or 12-hour clock (or as GNOME's), and the date beside it; a standard or large open island; privacy dots; which pages the open island has (Music,
+  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage) and whether it
+  has the AI assistant at all; a shortcut of your own for each page (none at first); world clocks, and their cities;
   the closed island inside the bar or hanging below it; with more than one
-  display, on the main one or the one you are using; opening when the
-  pointer rests on it (and for how long) or only on a click.
+  display, on the main one, the one you are using, or all of them; opening when the
+  pointer rests on it (and for how long) or only on a click; how long auto-hide waits.
 - **Alerts:** apps' notifications in the island (or GNOME's own banners
-  instead); volume and brightness; charging, network, Bluetooth and Caps
-  Lock, each on its own; new songs, sounds; lyrics online;
+  instead); over full-screen apps too (off by default); volume and brightness; charging, network, Bluetooth, a Bluetooth
+  device's low battery (off by default) and Caps Lock, each on its own; new songs, sounds; lyrics online;
   a reminder before calendar events, and how many minutes before.
   Alerts other than a low battery are not shown while Do Not Disturb is on.
 - **Calls:** show calls in the island, and the live preview of the call.
-- **Clipboard:** turn the history on or off, clear it, what Super+V opens (the
-  clipboard history, or GNOME's calendar), and choose apps whose copies are never
-  kept (password managers are on the list from the start).
+- **Clipboard:** turn the history on or off, clear it, and choose apps whose copies
+  are never kept (password managers are on the list from the start). What Super+V
+  opens (the calendar or the clipboard history) is set with the other shortcuts, in
+  Island → Shortcuts.
 - **Timer:** session and break lengths, Do Not Disturb while focusing.
 - **Assistant:** the bot's look (shape, colour, glow, with a live
   preview); the assistant on or off, its shortcut, which AI answers and with
@@ -374,12 +380,20 @@ after 10 minutes, and a command is stopped after 30.
    | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `curl -fsSL https://claude.ai/install.sh \| bash` (or `npm i -g @anthropic-ai/claude-code`) | run `claude` | Uses your Claude plan; Sonnet by default; Haiku is the fastest but follows the request's language and tools less reliably |
    | [Codex](https://github.com/openai/codex) (ChatGPT) | `npm i -g @openai/codex` | `codex login` | How Isle uses ChatGPT: your ChatGPT plan (Free works too, with lower limits), with the model your Codex uses |
    | [Grok](https://x.ai/build) | `curl -fsSL https://x.ai/cli/install.sh \| bash` | `grok login` | Uses your Grok plan (Free works too); Isle runs it in its own folder, kept to answering |
+   | [opencode](https://opencode.ai) | `curl -fsSL https://opencode.ai/install \| bash` | `opencode auth login` | Uses the providers you signed in to in opencode (your own API keys or subscriptions), with the model your opencode uses; Isle runs it in its own folders with every tool but web search turned off. No usage page: the providers bill you directly |
    | [Antigravity](https://antigravity.google) | its installer | run `agy` | Its terms bar third-party tools from the service; Isle only runs the official `agy`, at your own risk |
 
    Settings → Assistant lists only the models your plan includes, by their full names, with your plan's
    name. If your plan stops including the one you picked (a subscription that lapsed), Isle answers with
    the plan's default and says so once, then goes back to your pick when the plan includes it again.
    Claude's Fable models are not offered: in the assistant they would use your usage credits without asking.
+   opencode shows your OpenCode plan (Free models, OpenCode Zen or OpenCode Go; Go Plus and Go Teams
+   show as Go, as they include the same models) and offers only: the models you used last in opencode,
+   OpenCode's free models, and your plan's (Zen's, or Go's as OpenCode Go lists them now). Every one is a
+   model `opencode models` lists for you; nothing else is offered. It needs no sign-in for the free
+   models. Isle uses only what you signed in to with `opencode auth login` (opencode 1.4.8 or newer):
+   custom providers in your own `opencode.json` (a local Ollama, say) and API keys kept only in
+   environment variables are not used.
 
 2. Set up speech recognition, once: press **Set up** when the assistant asks
    for it, or run `~/.local/bin/isle-setup-voice` in a terminal (`isle-setup-voice` with a .deb,
@@ -396,7 +410,7 @@ after 10 minutes, and a command is stopped after 30.
    `isle-setup-voice --remove-old`.
 3. Pick the AI in **Settings → Assistant**, or leave it on Automatic, which
    uses the first one you are signed in to: Claude Code, then Codex, then
-   Grok, then Antigravity. An AI installed later is found by itself.
+   Grok, then opencode, then Antigravity. An AI installed later is found by itself.
 4. Check with `~/.local/bin/isled --doctor` (`isled --doctor` with a
    package): it lists speech recognition (the models
    downloaded, and the GPU or processor it runs on) and each AI, where it is
@@ -533,6 +547,11 @@ day (also in Settings); the speech model, downloaded once from Hugging Face
 when you set up voice; and the voice assistant, whose requests go to the AI
 you picked and may include a web search by it. A meeting's link is read
 from the event on this computer, and only opened when you click Join.
+Sharing the Shelf with your phone runs a small web server on your local
+network only while you share: a secret address in the QR code, your Allow on
+the island for each phone (matching the code it shows), the Shelf's files and nothing else, and it stops
+after 10 idle minutes, on Stop, or when the screen locks
+([how it is kept safe](SECURITY.md#sharing-the-shelf-with-a-phone)).
 Copies from password managers
 are never kept, and only GNOME Shell may read the clipboard history from
 Isle's service or steer its assistant. The call preview is drawn by GNOME
@@ -554,6 +573,14 @@ for this song"; a busy service retries on its own.
 **Files cannot be dragged in or out.** The release package includes the
 drag-and-drop helper; when building from source, install `libgtk-4-dev`
 (Fedora: `gtk4-devel`) and run `./install.sh` again.
+
+**A phone can't open the Shelf.** It must be on the same Wi-Fi as the computer
+(not a guest network that keeps devices apart). A firewall that blocks
+incoming connections keeps it out too: with ufw, the island offers the
+command (**Copy fix**), `sudo ufw allow from <your network> to any port 47830:47839 proto tcp`;
+with firewalld on a zone that blocks them (Fedora Workstation's own does not),
+`sudo firewall-cmd --permanent --add-port=47830-47839/tcp && sudo firewall-cmd --reload`.
+Isle never changes the firewall itself, and listens only while you share.
 
 **Another extension covers the island.** Extensions that restyle or move the
 top bar (Dash to Panel, Hide Top Bar, other islands) can get in the way;
@@ -638,6 +665,10 @@ Thanks to everyone who has made Isle better:
   a sun or a moon by each World Clock.
 - [@Ashishranjan980](https://github.com/Ashishranjan980): the Apps page, where
   your time in each app goes.
+- [@jvspier](https://github.com/jvspier): the island on every display, and a
+  top bar moved to the bottom by another extension.
+- [@AlphaBeast97](https://github.com/AlphaBeast97): opencode 2 in the voice
+  assistant.
 
 ## Support
 

@@ -6,6 +6,222 @@ All notable changes to Isle are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The one-line install stopped at the first time GitHub timed out ("curl: (22) The requested URL returned error:
+  504", then "the download failed"). It now asks again a few times when GitHub times out or is busy for a moment,
+  and still gives up at once when GitHub says to come back much later. An update from Settings runs the new
+  version's own installer, so updates get this from the next version on.
+
+## [1.7.1] - 2026-11-07
+
+With more than one display, the brightness shows in the island instead of a flickering popup. To update:
+click Update on the new-version alert (or Settings → About → Update), then log out and back in.
+
+### Fixed
+
+- With more than one display, changing the brightness while the pointer was on another display showed GNOME's own
+  brightness popup on the island's display, flickering as GNOME showed and took it back display after display. The
+  brightness of the island's own display (a laptop's screen) shows in the island, wherever the pointer is;
+  another display's brightness shows in GNOME's popup on that display. The volume is as before: with
+  the pointer on another display, GNOME's popup shows on every display. (#51) Thanks to @Hazem-Samir.
+
+## [1.7.0] - 2026-11-06
+
+A new glass look, a pill-shaped island, a Large size, the date beside the clock, a shortcut for every page,
+Bluetooth battery alerts with a Devices page, and the island on every display. Super+V opens Isle's calendar
+again, and the island does less work while it moves than in 1.6.0. Tested on GNOME 46 to 51 (Ubuntu 24.04 to
+26.10, Debian 13, Fedora 41 to 45, Arch). To update: click Update on the new-version alert (or Settings → About →
+Update), then log out and back in.
+
+### Added
+
+- **A pill-shaped island (#42).** Settings → Island → Appearance → Shape → Pill: the island floats free of the
+  top of the screen, round all over: 30 px tall and centred in the top bar (which grows to 36 px round it), just
+  below the bar, or 8 px from the top of a display without one. Alerts and the open island grow down from it,
+  with the same spring. The notch stays the default.
+- **A large island (#39).** Settings → Island → Appearance → Size → Large: the open island 720 px wide instead of
+  600, and every page 210 px tall instead of 150, each laid out for the room: more notifications and reminders
+  at once, a larger month, cover and timer ring. The text keeps its size.
+- **The date beside the clock (#38).** Settings → Island → Appearance → Show the date: "Fri 6" before the time on
+  the closed island. It makes way for music, a call or the timer. Off by default.
+- **The island on every display.** Settings → Island → Appearance → Display → All displays: every display shows
+  the closed island and each alert as it comes; pointing at one brings the island there, to hold the alert or open
+  as usual, and it goes back to the display in use once closed. With a window full screen on one display, alerts
+  keep showing on the others (and over it too, with Over full-screen apps on). Auto-hide works on each display on
+  its own. Thanks to @jvspier.
+- **Low battery on Bluetooth devices (#49).** Settings → Island → Alerts → Bluetooth battery: when earbuds, a mouse,
+  a keyboard or a controller gets down to 20%, 10% and 5%, the island says so as it does for the laptop, a red
+  ring round the device's icon with "Low battery". Once per level, each device on its own, and again after it has
+  charged more than 5 points above that level. It shows during Do Not Disturb, like the laptop's. Off by default.
+- **Devices page (#49).** Settings → Island → Pages → Devices: a card for each connected Bluetooth device, with its
+  icon, its name and "Connected" (or "Low battery"), its battery and level, green, or red when low. Up to three, a
+  row each from the top of the page; from four, two side by side. The tab shows only while a device is connected.
+  It uses the levels your devices already report: nothing is checked over and over. Off by default.
+- **A shortcut for every page.** Settings → Island → Shortcuts gives any page a shortcut of its own (none at first)
+  and lists Super+V on the row of the page it opens. A shortcut already used by GNOME, by your own custom
+  shortcuts or by Isle is refused, saying by what. A × beside a shortcut takes it off, Super+V too; pressing
+  Super+V in the shortcut sheet of the Shelf's or the Calendar's row gives it back. In the island opened from the
+  keyboard, Ctrl+Tab and Ctrl+Shift+Tab change page and Ctrl+1 to 9 pick a tab.
+
+### Changed
+
+- **Super+V opens the Calendar page by default** (it opened the clipboard history). To keep the clipboard
+  history on Super+V: Settings → Island → Shortcuts, click the Shelf's row and press Super+V. A choice you made
+  before is kept.
+- **New glass.** The clear end of the Glass slider (Settings → Island → Appearance) is clear glass with a thick
+  edge, no longer a flat dark smoke: what is behind the island keeps its shapes and colours, lightly blurred and a
+  little darkened; near the edge the glass bends what is behind it, with a thin rainbow, and the edge catches the
+  light, brightest at the top left. White text stays clear on it: about 15:1 over a dark wallpaper and 9:1 over a
+  white page. Along the slider it settles smoothly into the dark end, which is exactly as it was.
+- Auto-hide slides the closed island up into the top edge and back down, instead of fading it.
+- The Shelf's file window looks the same whatever GTK theme is installed: a theme in `~/.config/gtk-4.0` could
+  draw a coloured square frame around the island while a file was dragged in, and turn each file's × into a wide
+  square.
+
+### Fixed
+
+- **Super+V did nothing** when set to "GNOME's calendar and notifications": GNOME skips its own calendar menu while
+  Isle hides the clock. That choice is gone; Super+V always opens Isle (the Calendar page, or the clipboard history
+  if you prefer), those who had picked it get the Calendar page, and with the page it opens turned off it opens the
+  other one instead of nothing. It stays GNOME's own shortcut (Super+M too): Isle adds none of its own. (#50)
+- The closed island coming back from auto-hide is centred again and shows all of itself: what it showed was left
+  where it was before it hid, off-centre once its width had changed meanwhile (the time, a song), and a fade cut
+  short could leave it half there. (#40)
+- **opencode 2** works: its models are listed and requests answer (#44), and Isle deletes its own conversations
+  without starting opencode's background service on a port you may be using. Thanks to @AlphaBeast97.
+- The Shelf's Files tab no longer flickers as it opens: the files no longer pop in again (only a file just dropped
+  does), their names, × and icons no longer change or move a pixel a moment after opening, and the names break
+  before the extension ("MuriSugi12." over "txt").
+- The Shelf's file window can no longer freeze while a shelved file sits on a network mount that went away.
+- The Shelf's bar keeps its height when Super+V opens it with the search field: the tabs and filters grew taller
+  with the field and the cards shorter.
+- With the top bar moved to the bottom of the screen by another extension, the closed island on the main display no
+  longer shows as a square black block at the top. It hangs from the screen's top edge with rounded corners, as on
+  a display without the bar, and Isle leaves that bar's colour and height alone, so it matches the extension's bars
+  on the other displays. Thanks to @jvspier.
+
+### Performance
+
+More features, and no heavier: lighter while the island moves, and still nothing at all at rest. Measured against
+1.6.0 in the same GNOME 50 session, medians of three runs:
+
+| | 1.6.0 | 1.7.0 |
+|---|---|---|
+| At rest: redraws, Isle's CPU and wakeups, isled's CPU and D-Bus traffic | none | none |
+| An alert waiting under a pointer that isn't moving | about 4 wakeups/s | none |
+| Opening the island: CPU, slowest frame's work | 245 ms, 14.2 ms | 222 ms, 9.3 ms |
+| Closing the island: CPU | 190 ms | 164 ms |
+| Switching pages: CPU | 100 ms | 96 ms |
+| 50 openings and closings: actors left behind | 0 | 0 |
+| isled memory | 10.1 MB | 10.3 MB |
+
+- With the Glass look, opening and closing take 11 to 18% less work than before this release's changes, and the
+  auto-hide slide about a third less: the blur behind the glass is no longer made again every frame as the island
+  moves, only the shape cut from it.
+- Every animation runs at 60 fps. The new auto-hide slide is longer than 1.6.0's fade, so it costs a little more
+  (26 ms against 18 ms of CPU per slide), still well under a frame's work at a time.
+- The glass edge and its rainbow are worked out in the same pass as the blur: the new glass costs no more than the
+  old one.
+
+## [1.6.0] - 2026-11-03
+
+Send files between the Shelf and your phone, auto-hide, alerts over full-screen apps, a black top bar beside
+your windows, and opencode in the assistant. Calls, music and notifications behave better too. To update:
+click Update on the new-version alert (or Settings → About → Update), then log out and back in.
+
+### Added
+
+- **Send files to and from your phone (#28).** In the Shelf, open Files → Phone and scan the QR code with
+  your phone's camera. A page opens in the phone's browser (any phone, nothing to install) where you can save
+  the Shelf's files and send photos and files to the Shelf. The island asks before each phone gets in, with a
+  4-digit code the phone shows too. Sharing works only on your own network, behind a secret link, and stops
+  by itself after 10 idle minutes, when you press Stop, lock the screen, or the network changes. A violet dot
+  on the closed island shows while you share. If a firewall (ufw) blocks phones, the island shows the one
+  command that lets them in. See SECURITY.md.
+- **Save to Downloads.** Files the Shelf keeps itself (from your phone, or a copied picture) have a ↓ button
+  that saves a copy in your Downloads folder. It never overwrites a file you have.
+- **Auto-hide (#19, #22).** Settings → Appearance → Auto-hide: Always (after the pointer leaves it for a few
+  seconds), With the top bar (when another extension hides the top bar), or Beside windows (while a window is
+  maximized or reaches the top). Alerts, the open island and the assistant still show. Point at its place in
+  the top bar to bring it back. Off by default. Based on Ashish Ranjan's pull request #20, thank you!
+- **Alerts over full-screen apps (#22).** Settings → Alerts → Over full-screen apps: notifications, calls and
+  timers show over a video or game, then the island hides again. Off by default.
+- **Black top bar beside windows (#26).** Settings → Appearance: with a see-through or grey top bar, the bar
+  turns black while a window touches it (maximized or tiled to the top), so a bright wallpaper doesn't
+  distract you while you work. Off by default.
+- **opencode in the assistant (#4).** The fifth AI, found by itself once opencode is installed; pick it in
+  Settings → Assistant. The Model list only offers what your opencode can use: the models you used last (the
+  last one is the default), those of each provider you signed in to with `opencode auth login` (for example
+  GPT with your ChatGPT account), OpenCode's free models, and your Zen or Go plan's. opencode runs in Isle's
+  own folders and can't run commands, change files or read your files: like the other AIs it only answers,
+  and anything that changes your computer waits for you to press Run. Needs opencode 1.4.8 or newer. There is
+  no usage card for it, as OpenCode has no way for apps to read a plan's usage.
+
+### Changed
+
+- **Notifications show more of their text (#29).** Up to three lines under the title, instead of one line cut
+  short. Click one to read it all.
+
+### Fixed
+
+- **Calls (#35).** Only a real call shows as a call: a call app (WhatsApp, Telegram, Discord, Zoom, Slack,
+  Teams…) or a browser on a call page (Meet, Zoom, Teams…). Dictation, voice assistants, and apps that record
+  their own sound (Swiftify's equaliser, visualizers) no longer show a green phone. The call preview shows the
+  right window.
+- **Music (#36).** A video or voice note in a browser tab (WhatsApp Web, X, YouTube) no longer stays in the
+  closed island after it ends. Once it's over, or paused for a minute, the island goes back to the clock, or
+  to the song paused in your music app. Songs paused in a music app stay as before. The Music page also has a
+  × to hide something paused until it plays again.
+- **Notifications.** Every notification can be removed with × or Clear, as in GNOME. One an app keeps (a
+  recorder's "Finish Recording") couldn't be before. Turning Notifications off in Settings also removes the
+  ones already in the island.
+- **Glass (#31).** With the Glass look and a see-through top bar, the bar no longer flickers with Blur my
+  Shell's panel blur.
+- **Shelf.** Opening the Shelf with files in it no longer shows their names doubled, as if bold, for a moment.
+- **Assistant.**
+  - Antigravity (agy 1.4 and later) shows as signed in again, with all its models in Settings.
+  - When the assistant doesn't catch what you said, the log now says why (#37), without your words. See it
+    with `journalctl --user -u isled`.
+  - An AI agent's switch in Settings no longer turns itself off at login.
+  - Turning the assistant off or on with the island open resizes it at once.
+- **Settings.**
+  - Changing the clock format updates the Calendar and Usage pages at once.
+  - Drop-down choices show in full, nothing is cut in a narrow window, and Settings updates when something
+    is changed elsewhere.
+  - Rows that don't apply (clipboard history with the Shelf page off, the shortcut with the assistant off)
+    are greyed out.
+  - "You're up to date" only shows once GitHub has actually answered.
+  - Reset all settings resets the timer's lengths too.
+- **Uninstall** also removes Isle's folders for Grok and opencode and its other leftovers.
+
+### Performance
+
+As light as 1.5.3. Measured on GNOME 51 with an Intel GPU, the same 22 actions (opening and closing the
+island, tabs, lyrics, the assistant, alerts, the Shelf), and each closed island at rest:
+
+| | 1.5.3 | 1.6.0 |
+|---|---|---|
+| Drawing work per frame (p95), Black | 4.23 ms | 4.58 ms |
+| Drawing work per frame (p95), Glass | 4.29 ms | 3.43 ms |
+| GNOME Shell CPU while the island works, Black | 17.7 % | 16.2 % |
+| GNOME Shell CPU while the island works, Glass | 17.6 % | 14.7 % |
+| Closed island with the clock | 4–6 frames a minute | 4–6 frames a minute |
+| Closed island with a timer | 62–64 frames a minute | 62 frames a minute |
+| isled at rest | 0 wake-ups a minute, 4–8 MB | 0 wake-ups a minute, 4–9 MB |
+| isled sharing with a phone connected | – | 16 wake-ups a minute, 0 % CPU, about 9 MB |
+| Memory after 100 opens and closes | no leak | no leak |
+
+A few tenths of a millisecond or a point or two of CPU either way is within what one run differs from the
+next. What keeps 1.6.0 light:
+
+- Phone sharing runs only while you share: no server, port or timer otherwise, and it stops by itself after 10
+  idle minutes. The phone's page asks for news once every 25 seconds and does nothing else in between.
+- Auto-hide listens to the window signals Isle already had, with no timer while it is off; the black bar
+  beside windows watches windows only while it is turned on.
+- Call detection asks PulseAudio once per new stream, shared with the privacy dots, never on a timer.
+- opencode runs only while it answers, like the other AIs.
+
 ## [1.5.3] - 2026-11-01
 
 A quick fix for 1.5.2's clock. To update: click Update on the new-version alert (or Settings → About →
@@ -1540,7 +1756,10 @@ The first release.
   dark, vivid ones bright.
 - Text is at least 12 px throughout.
 
-[Unreleased]: https://github.com/zickrian/isle/compare/v1.5.3...HEAD
+[Unreleased]: https://github.com/zickrian/isle/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/zickrian/isle/compare/v1.7.0...v1.7.1
+[1.7.0]: https://github.com/zickrian/isle/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/zickrian/isle/compare/v1.5.3...v1.6.0
 [1.5.3]: https://github.com/zickrian/isle/compare/v1.5.2...v1.5.3
 [1.5.2]: https://github.com/zickrian/isle/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/zickrian/isle/compare/v1.5.0...v1.5.1

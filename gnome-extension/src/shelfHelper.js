@@ -35,12 +35,14 @@ const ShelfWindowProxy = Gio.DBusProxy.makeProxyWrapper(`
     <arg name="awidth" type="i" direction="in"/><arg name="aheight" type="i" direction="in"/>
   </method>
   <method name="Hide"/>
+  <method name="SetSaves"><arg name="saves" type="b" direction="in"/></method>
   <method name="Scale"><arg name="scale" type="i" direction="out"/></method>
   <method name="SetScale"><arg name="scale" type="i" direction="in"/></method>
   <method name="SetDropping"><arg name="dropping" type="b" direction="in"/></method>
   <signal name="Dragging"><arg name="active" type="b"/></signal>
   <signal name="Hovering"><arg name="uris" type="as"/></signal>
   <signal name="Drawn"/>
+  <signal name="Save"><arg name="uri" type="s"/></signal>
 </interface></node>`);
 
 /** Errors meaning the helper cannot be started at all. */
@@ -56,9 +58,11 @@ const CANNOT_START = [
 const DRAG_PROXIMITY = 120;
 /** How soon a new place for the window is looked at again; see `sync`. */
 const RECHECK_MS = 24;
-/** The helper's window fades in over the island's own tiles for this long (ms), then takes over. */
+/** The helper's window fades in over the island's own tiles for this long (ms), then takes over from them. Shown at
+ * once, a window that came up again could show its last, empty frame for one more before GTK's new one reached the
+ * screen: the tiles beneath, already gone, left the tab blank for that frame. */
 const FADE_IN_MS = 120;
-/** A helper from before 1.5 never says it has drawn: its window fades in this long (ms) after its first frame. */
+/** A helper from before 1.5 never says it has drawn: its window shows this long (ms) after its first frame. */
 const DRAWN_WAIT_MS = 300;
 /** A `Drawn` this recent (µs) still counts for a window that comes up just after it. */
 const DRAWN_RECENT_US = 500 * 1000;
@@ -100,7 +104,7 @@ function logical({x, y, width, height}, scale) {
 }
 
 // Signals: `drag-near`, `drag-over` (over the shelf or not), `drag-files` (the URIs over it), `drag-away` (went elsewhere),
-// `drag-end` (a drag in or out ended; whether it ended over the shelf), `available-changed`.
+// `drag-end` (a drag in or out ended; whether it ended over the shelf), `available-changed`, `save` (a URI, ↓ pressed).
 export class ShelfHelper extends Signals.EventEmitter {
     /** Looks for the helper, watches drags, and catches its window as it maps. */
     constructor(island, page) {
@@ -140,7 +144,7 @@ export class ShelfHelper extends Signals.EventEmitter {
         });
         /** Whether the window shows over the tab now (faded in), so the tab's own tiles can go. */
         this._windowShown = false;
-        /** A window waiting to fade in (see `_watchWindow`), and when the helper last said it drew. */
+        /** A window waiting to show (see `_watchWindow`), and when the helper last said it drew. */
         this._reveal = null;
         this._drawnAt = 0;
     }
@@ -325,7 +329,7 @@ export class ShelfHelper extends Signals.EventEmitter {
     }
 
     /** Follows the helper's window while it is up, to check its size (see `_checkScale`). One just mapped
-     * (`fresh`) fades in over the tab's own tiles, which go once it is in. */
+     * (`fresh`) shows over the tab's own tiles, which go once it is in. */
     _watchWindow(window, {fresh = false} = {}) {
         if (!window || window === this._window || !isHelperWindow(window))
             return;
@@ -349,10 +353,11 @@ export class ShelfHelper extends Signals.EventEmitter {
                 timer: 0,
                 actor,
                 frameId: 0,
-                fadeIn: () => {
+                show: () => {
                     if (this._reveal !== reveal || !reveal.framed || !reveal.drawn)
                         return;
                     this._cancelReveal();
+                    // Over the tab's own tiles, the same to the pixel: they stay, whole, until it is in (`helperActive`).
                     actor.ease({
                         opacity: 255,
                         duration: FADE_IN_MS,
@@ -371,11 +376,11 @@ export class ShelfHelper extends Signals.EventEmitter {
                     reveal.timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, DRAWN_WAIT_MS, () => {
                         reveal.timer = 0;
                         reveal.drawn = true;
-                        reveal.fadeIn();
+                        reveal.show();
                         return GLib.SOURCE_REMOVE;
                     });
                 }
-                reveal.fadeIn();
+                reveal.show();
             });
         } else {
             this._windowIn(window);
@@ -506,26 +511,38 @@ export class ShelfHelper extends Signals.EventEmitter {
                     // Before 1.0 the helper never says; the light keeps its own colours then.
                     this._hoveringId = proxy.connectSignal('Hovering', (_proxy, _sender, [uris]) =>
                         this.emit('drag-files', uris));
-                    // 1.5: the window drew since it came up; it fades in on that (see `_watchWindow`).
+                    // 1.5: the window drew since it came up; it shows on that (see `_watchWindow`).
                     this._drawnId = proxy.connectSignal('Drawn', () => {
                         if (this._reveal) {
                             this._reveal.drawn = true;
-                            this._reveal.fadeIn();
+                            this._reveal.show();
                         } else if (!this._window) {
                             // Before its window is seen: kept for it (see `_watchWindow`).
                             this._drawnAt = GLib.get_monotonic_time();
                         }
                     });
+                    // 1.5.4: ↓ on a file the Shelf keeps itself, saved by the extension as from its own tile; the
+                    // helper shows ↓ only once told this extension does (an older helper has no SetSaves).
+                    this._saveId = proxy.connectSignal('Save', (_proxy, _sender, [uri]) => this.emit('save', uri));
                     this._signalProxy = proxy;
                     this._ownerId = proxy.connect('notify::g-name-owner', () => this._onOwnerChanged(proxy));
+                    this._saySaves(proxy);
                     this.sync();
                 }, this._cancellable, Gio.DBusProxyFlags.DO_NOT_AUTO_START_AT_CONSTRUCTION);
             });
     }
 
+    /** Tells a running helper this extension saves files on its Save, so it shows ↓; an older helper (no
+     * SetSaves) shows none anyway. Never starts one. */
+    _saySaves(proxy) {
+        if (proxy.g_name_owner)
+            proxy.call('SetSaves', new GLib.Variant('(b)', [true]), Gio.DBusCallFlags.NO_AUTO_START, -1, null, () => {});
+    }
+
     /** The helper started or quit; too many quits while shown and it is given up. */
     _onOwnerChanged(proxy) {
         if (proxy.g_name_owner) {
+            this._saySaves(proxy);
             // Started again (after a crash, or quitting as the drag began): it must hear of the drag too.
             if (this._dragNear)
                 this._setDropping(true);
@@ -648,6 +665,7 @@ export class ShelfHelper extends Signals.EventEmitter {
             this._signalProxy.disconnectSignal(this._draggingId);
             this._signalProxy.disconnectSignal(this._hoveringId);
             this._signalProxy.disconnectSignal(this._drawnId);
+            this._signalProxy.disconnectSignal(this._saveId);
             this._signalProxy.disconnect(this._ownerId);
         }
         this._proxy = null;

@@ -87,6 +87,15 @@ export function hasOwnIcon(name) {
     return ownName(name) !== null;
 }
 
+/** A Bluetooth device's icon by its kind (BlueZ's "audio-headphones"): one Isle has no icon of its own for (a
+ * printer, a watch) gets Bluetooth's, in Isle's style. */
+export function deviceIcon(name) {
+    return hasOwnIcon(name) ? name : 'isle-bluetooth-symbolic';
+}
+
+/** At or under this percentage a battery is low: its ring turns red. */
+export const LOW_BATTERY = 20;
+
 /** `gicon` in Isle's own style when Isle draws it (GNOME's OSD and device icons), else as it is. */
 export function ownIcon(gicon) {
     const names = gicon instanceof Gio.ThemedIcon ? gicon.get_names() : [];
@@ -109,6 +118,38 @@ export function icon(name) {
 export function label(text, styleClass, props = {}) {
     return new St.Label({text, style_class: styleClass, y_align: Clutter.ActorAlign.CENTER, ...props});
 }
+
+/** Its wrapping, ellipsizing label (aligned FILL) no taller than `lines` lines: given that height, Pango ends the last
+ * in "…". */
+export const Lines = GObject.registerClass(
+class Lines extends St.Bin {
+    _init(child, lines, props = {}) {
+        super._init({child, x_expand: true, ...props});
+        this._lines = lines;
+    }
+
+    /** As many of its lines as there are, up to `lines`: counted here, as an ellipsizing label measures one
+     * (GNOME 50 and later). Never less: a scrolled list gives its rows their least height. One pixel spare. */
+    vfunc_get_preferred_height(forWidth) {
+        const [line] = super.vfunc_get_preferred_height(forWidth);
+        const text = this.child.clutter_text;
+        const layout = text.create_pango_layout(text.text);
+        // From its name: the text's own description is not ours to hold.
+        layout.set_font_description(Pango.font_description_from_string(text.font_name));
+        layout.set_wrap(Pango.WrapMode.WORD_CHAR);
+        // Asked with no width (a centring bin on GNOME 51): the label's own.
+        const width = forWidth >= 0 ? forWidth : this.child.get_preferred_width(-1)[1];
+        layout.set_width(Math.floor(width * Pango.SCALE));
+        const height = Math.ceil(line * Math.min(layout.get_line_count(), this._lines)) + 1;
+        return [height, height];
+    }
+
+    /** The label gets all of it: given that height, it wraps and ellipsizes to fill it. */
+    vfunc_allocate(box) {
+        this.set_allocation(box);
+        this.child?.allocate(this.get_theme_node().get_content_box(box));
+    }
+});
 
 /** Wraps a label over lines, breaking a long word where it must, with no hyphen added ("example.co-m"). */
 export function wrapLines(label, ellipsize = Pango.EllipsizeMode.NONE) {
@@ -289,6 +330,31 @@ export function restsAt(actor, property, value) {
 /** Sets an icon button's icon. */
 export function setButtonIcon(button, iconName) {
     button.child.gicon = icon(iconName);
+}
+
+/** Any wheel or touchpad direction moves `scroll`'s row sideways while it overflows; for its 'scroll-event'. */
+export function scrollSideways(scroll, event) {
+    const adjustment = scroll.hadjustment;
+    if (adjustment.upper <= adjustment.page_size)
+        return Clutter.EVENT_PROPAGATE;
+    let delta = 0;
+    switch (event.get_scroll_direction()) {
+    case Clutter.ScrollDirection.UP:
+    case Clutter.ScrollDirection.LEFT:
+        delta = -1;
+        break;
+    case Clutter.ScrollDirection.DOWN:
+    case Clutter.ScrollDirection.RIGHT:
+        delta = 1;
+        break;
+    case Clutter.ScrollDirection.SMOOTH: {
+        const [dx, dy] = event.get_scroll_delta();
+        delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+        break;
+    }
+    }
+    adjustment.value += delta * adjustment.step_increment * 1.5;
+    return Clutter.EVENT_STOP;
 }
 
 /** A circular progress ring, optionally with a child centred inside; `progress` can be eased. */
@@ -1311,7 +1377,8 @@ class PrivacyDots extends St.BoxLayout {
     _init() {
         super._init({style_class: 'isle-privacy-dots', y_align: Clutter.ActorAlign.CENTER, visible: false});
         this._dots = {};
-        for (const kind of ['camera', 'microphone', 'screenShare']) {
+        // `phone`: the Shelf shared with a phone, a port open on the network.
+        for (const kind of ['camera', 'microphone', 'screenShare', 'phone']) {
             const dot = new St.Widget({style_class: `isle-privacy-dot ${kind}`, visible: false, y_align: Clutter.ActorAlign.CENTER});
             dot.set_pivot_point(0.5, 0.5);
             this._dots[kind] = dot;
@@ -1319,7 +1386,7 @@ class PrivacyDots extends St.BoxLayout {
         }
     }
 
-    /** Shows a dot for each of `privacy`'s camera, microphone and screenShare. */
+    /** Shows a dot for each of `privacy`'s camera, microphone, screenShare and phone. */
     update(privacy) {
         for (const [kind, dot] of Object.entries(this._dots)) {
             const on = Boolean(privacy[kind]);
