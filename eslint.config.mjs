@@ -69,6 +69,9 @@ const noShadowGlobal = {
 
 export default [
     {ignores: ['target/', 'dist/']},
+    // Liquid Glass's built code, kept as it came (NOTICE-liquid-glass.txt); Isle's own files there are linted.
+    {ignores: ['gnome-extension/src/liquidGlass/**/*.js', '!gnome-extension/src/liquidGlass/islandGlass.js',
+        '!gnome-extension/src/liquidGlass/settings.js', '!gnome-extension/src/liquidGlass/diagnostics.js']},
     {
         files: ['gnome-extension/**/*.js'],
         plugins: {isle: {rules: {'no-shadow-global': noShadowGlobal}}},

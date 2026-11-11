@@ -509,7 +509,7 @@ export class Controller {
         for (const key of ['hidden-pages', 'world-clocks', 'app-usage'])
             this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._syncPages()));
         this._settingsChanged.push(this._settings.connect('changed::app-usage-clear', () => this._syncAppUsage()));
-        for (const key of ['appearance', 'glass', 'glass-strength', 'glass-refraction', 'glass-top-bar'])
+        for (const key of ['appearance', 'glass', 'glass-color-opacity'])
             this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._syncTheme()));
         // Changed: the clocks on show change at once, the rest as they next draw.
         this._settingsChanged.push(this._settings.connect('changed::clock-format', () => {
@@ -805,32 +805,23 @@ export class Controller {
         this._settings.set_boolean('glass', true);
     }
 
-    /** Black or the shell theme (shellTheme.js), with glass as a blur and a smoke of that colour, from clear to
-     * dark, the glass with GNOME's accent (see theme.js). */
+    /** Black or the shell theme (shellTheme.js), with liquid glass under that colour (liquidGlass/), the glass with
+     * GNOME's accent (see theme.js). */
     _syncTheme() {
         this._migrateGlass();
         const shell = this._settings.get_string('appearance') === 'shell';
-        const tint = this._settings.get_int('glass-strength');
         Theme.setShellFill(shell ? [paint.red, paint.green, paint.blue, paint.alpha] : null);
-        Theme.setRefraction(this._settings.get_int('glass-refraction') / 100);
-        Theme.setTheme(this._settings.get_boolean('glass') ? 'glass' : 'black', tint);
+        Theme.setShellOpacity(this._settings.get_int('glass-color-opacity') / 100);
+        Theme.setTheme(this._settings.get_boolean('glass') ? 'glass' : 'black');
         const see = Theme.translucent();
-        // The glass stylesheet forces Isle's whites and blues; shell colours keep their own. The controls follow the
-        // tint in three steps (CSS can't blend): clear, middle, and dark like GNOME's menus.
+        // The glass stylesheet forces Isle's whites and blues; shell colours keep their own.
         const styled = see && !shell;
-        for (const [name, on] of [['isle-translucent', styled], ['isle-accent-system', styled && HAS_ACCENT],
-            ['isle-glass-mid', styled && tint >= 34 && tint < 67], ['isle-glass-dark', styled && tint >= 67]]) {
+        for (const [name, on] of [['isle-translucent', styled], ['isle-accent-system', styled && HAS_ACCENT]]) {
             if (on)
                 this._island.add_style_class_name(name);
             else
                 this._island.remove_style_class_name(name);
         }
-        const blur = Theme.blur();
-        this._topBar?.setBarGlass(see && this._settings.get_boolean('glass-top-bar') && blur ? {
-            fill: Theme.fill(),
-            radius: blur.radius,
-            brightness: blur.brightness,
-        } : null);
         this._island?.refreshTheme();
         // An agent's alert on show takes the new theme's glow (see alerts.js); none while still building.
         if (this._expanded)

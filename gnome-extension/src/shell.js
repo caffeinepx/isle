@@ -5,7 +5,6 @@
 // OSD and keyboard state. Everything here is undone in `destroy()`.
 
 import GLib from 'gi://GLib';
-import Shell from 'gi://Shell';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
@@ -17,8 +16,6 @@ import {normalized, restyle} from './panelStyle.js';
 // too: Isle edits only its own (panelStyle.js) and puts it back if another extension takes it out.
 /** More changes of the bar's style than this in a second are a fight with another extension. */
 const MAX_RESTYLES_PER_SECOND = 5;
-/** The blur on the top bar while glass covers it (Settings → Appearance → On the top bar too), by name. */
-const BAR_GLASS = 'isle-bar-glass';
 /** Below this opacity (%) the bar's text needs its shadow to read on the wallpaper. */
 const SHADOW_BELOW = 50;
 /** Style class keeping the bar's text white in GNOME's light style too. */
@@ -50,7 +47,8 @@ export class TopBar extends Signals.EventEmitter {
         this._dateMenu.reactive = false;
 
         this._settingsChanged = [
-            ...['top-bar-style', 'top-bar-opacity', 'top-bar-mac', 'island-theme', 'appearance', 'glass', 'glass-strength', 'glass-refraction', 'glass-top-bar'].map(key => settings.connect(`changed::${key}`, () => {
+            // Glass's tint, refraction and colour opacity are the island's alone: the bar does not follow them.
+            ...['top-bar-style', 'top-bar-opacity', 'top-bar-mac', 'island-theme', 'appearance', 'glass'].map(key => settings.connect(`changed::${key}`, () => {
                 this._yielded = false;
                 const blended = this._blended;
                 this._applyStyle();
@@ -125,10 +123,9 @@ export class TopBar extends Signals.EventEmitter {
             delete Main.panel.toggleCalendar;
     }
 
-    /** Whether Isle paints the bar. GNOME Shell leaves the theme's bar, unless glass covers it. */
+    /** Whether Isle paints the bar. GNOME Shell leaves the theme's bar. */
     get ownsBar() {
-        const glassBar = this._settings.get_boolean('glass') && this._settings.get_boolean('glass-top-bar');
-        return this._settings.get_string('appearance') !== 'shell' || glassBar;
+        return this._settings.get_string('appearance') !== 'shell';
     }
 
     /** The bar's opacity in %: Settings' slider, else as the older Glass (0) or Black (100) choice says. */
@@ -146,12 +143,6 @@ export class TopBar extends Signals.EventEmitter {
         const shell = this._settings.get_string('appearance') === 'shell';
         const glass = this._settings.get_boolean('glass');
         return this.ownsBar && this.opacity >= 100 && !shell && !glass;
-    }
-
-    /** `{fill, radius, brightness}` while glass covers the top bar, else null. */
-    setBarGlass(glass) {
-        this._barGlass = glass;
-        this._applyStyle();
     }
 
     /** Keeps the top bar's centre clear for the island. */
@@ -173,19 +164,17 @@ export class TopBar extends Signals.EventEmitter {
     /** Colour and style classes from the settings; remembers `blendsIn` to spot a change. */
     _applyStyle() {
         this._blended = this.blendsIn;
-        this._syncBarGlass();
         this._syncColor();
         const inBar = this._settings.get_boolean('island-in-top-bar');
         this._gap = inBar && this._settings.get_boolean('notch-gap') ? GAP_PX : 0;
-        // Glass on the bar only blurs and tints, and the GNOME Shell look leaves the theme's bar: neither takes the
-        // bar's height. The bar's height changes with these; `height-changed` re-lays out the island.
-        const glassBar = this._settings.get_boolean('glass') && this._settings.get_boolean('glass-top-bar');
+        // The GNOME Shell look leaves the theme's bar, and its height. The bar's height changes with this;
+        // `height-changed` re-lays out the island.
         const black = this._settings.get_string('appearance') !== 'shell';
         setStyleClasses(Main.panel, {
-            [BAR_CLASS]: black && !glassBar,
+            [BAR_CLASS]: black,
             [COMPACT_BAR_CLASS]: false,
-            [NOTCH_BAR_CLASS]: black && !glassBar && inBar,
-            [GLASS_BAR_CLASS]: black && !glassBar && this.opacity < SHADOW_BELOW,
+            [NOTCH_BAR_CLASS]: black && inBar,
+            [GLASS_BAR_CLASS]: black && this.opacity < SHADOW_BELOW,
         });
     }
 
@@ -206,42 +195,13 @@ export class TopBar extends Signals.EventEmitter {
         this._syncColor();
     }
 
-    /** Black at `opacity` %, as a declaration; the glass's own colour while it covers the bar; null for none (the
-     * theme's colour). */
+    /** Black at `opacity` %, as a declaration; null for none (the theme's colour). */
     _barRule(opacity) {
-
-        if (this.ownsBar && this._barGlass?.fill) {
-            const [red, green, blue, alpha] = this._barGlass.fill;
-            const byte = channel => Math.round(Math.min(1, Math.max(0, channel)) * 255);
-            return `background-color: rgba(${byte(red)}, ${byte(green)}, ${byte(blue)}, ${alpha})`;
-        }
         if (opacity === null)
             return null;
         if (opacity <= 0)
             return 'background-color: transparent';
         return opacity >= 100 ? 'background-color: #000000' : `background-color: rgba(0, 0, 0, ${opacity / 100})`;
-    }
-
-    /** Blurs what is behind the bar while glass is asked for there. */
-    _syncBarGlass() {
-        const panel = Main.panel;
-        let effect = null;
-        try {
-            effect = panel.get_effect(BAR_GLASS);
-        } catch (e) {
-            effect = null;
-        }
-        if (!this._barGlass) {
-            if (effect)
-                panel.remove_effect(effect);
-            return;
-        }
-        if (!effect) {
-            effect = new Shell.BlurEffect({mode: Shell.BlurMode.BACKGROUND});
-            panel.add_effect_with_name(BAR_GLASS, effect);
-        }
-        effect.radius = this._barGlass.radius;
-        effect.brightness = this._barGlass.brightness;
     }
 
     /** The bar's style with Isle's colour at `opacity` (none while the theme owns the bar), the rest of it left
@@ -283,8 +243,6 @@ export class TopBar extends Signals.EventEmitter {
         this._restoreToggle();
 
         // No colour of Isle's: the theme's again.
-        this._barGlass = null;
-        this._syncBarGlass();
         this._syncColor(null);
         setStyleClasses(Main.panel, {
             [BAR_CLASS]: false, [COMPACT_BAR_CLASS]: false, [NOTCH_BAR_CLASS]: false, [GLASS_BAR_CLASS]: false,

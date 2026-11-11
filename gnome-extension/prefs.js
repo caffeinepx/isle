@@ -317,23 +317,20 @@ export default class IslePreferences extends ExtensionPreferences {
             ['isle', 'Black'],
             ['shell', 'GNOME Shell'],
         ]));
-        const glass = switchRow(settings, 'glass', 'Glass', 'Blur and a tint of the island colour. The colour stays.');
+        const glass = switchRow(settings, 'glass', 'Glass', 'Liquid glass under the island colour. The colour stays.');
         look.add(glass);
-        const tint = amountRow(settings, {
-            key: 'glass-strength', title: 'Tint', low: 'Clear', high: 'Dark',
-            describe: value => value <= 15 ? 'A light tint' : value >= 85 ? 'A dark tint' : 'How dark the glass tint is',
+        const colorOpacity = amountRow(settings, {
+            key: 'glass-color-opacity', title: 'Colour opacity', low: 'Clear', high: 'Solid',
+            describe: value => value <= 15 ? 'Barely any shell colour' : value >= 85 ? 'The shell colour, nearly solid'
+                : 'How much of the shell colour covers the glass',
         });
-        const refraction = amountRow(settings, {
-            key: 'glass-refraction', title: 'Liquid glass', low: 'Less', high: 'More',
-            describe: value => value <= 15 ? 'Barely refracts' : value >= 85 ? 'Strong refraction' : 'How much the glass refracts',
-        });
-        settings.bind('glass', tint, 'sensitive', Gio.SettingsBindFlags.GET);
-        settings.bind('glass', refraction, 'sensitive', Gio.SettingsBindFlags.GET);
-        look.add(tint);
-        look.add(refraction);
-        const glassBar = switchRow(settings, 'glass-top-bar', 'On the top bar too', 'The same blur and tint on the bar');
-        settings.bind('glass', glassBar, 'sensitive', Gio.SettingsBindFlags.GET);
-        look.add(glassBar);
+        // Only the GNOME Shell colour has an opacity of its own.
+        const syncColorOpacity = () => (colorOpacity.visible = settings.get_string('appearance') === 'shell');
+        const appearanceId = settings.connect('changed::appearance', syncColorOpacity);
+        colorOpacity.connect('destroy', () => settings.disconnect(appearanceId));
+        settings.bind('glass', colorOpacity, 'sensitive', Gio.SettingsBindFlags.GET);
+        syncColorOpacity();
+        look.add(colorOpacity);
         const inside = switchRow(settings, 'island-in-top-bar', 'Island inside the top bar',
             'Like a notch: the closed island never covers windows');
         look.add(inside);

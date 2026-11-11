@@ -42,25 +42,13 @@
     <key name="glass" type="b">
       <default>false</default>
       <summary>Glass</summary>
-      <description>Blurs what is behind the island and lays a tint of the island colour over it. It does not replace that colour.</description>
+      <description>Liquid glass behind the island: what is behind it blurred and refracted, the island colour over it. It does not replace that colour.</description>
     </key>
-    <key name="glass-strength" type="i">
-      <range min="0" max="100"/>
-      <default>30</default>
-      <summary>Glass tint</summary>
-      <description>With Glass on: how dark the glass is, from 0 (clear, what is behind shows through) to 100 (dark smoked glass, as GNOME's menus), the smoke in the island colour. Still blurred either way; the blur is glass-refraction's.</description>
-    </key>
-    <key name="glass-refraction" type="i">
+    <key name="glass-color-opacity" type="i">
       <range min="0" max="100"/>
       <default>45</default>
-      <summary>Liquid glass</summary>
-      <description>How much what is behind the glass is refracted: the blur's radius, from 2 px at 0 to 48 px at 100. Low is clearer, high is glassier.</description>
-
-    </key>
-    <key name="glass-top-bar" type="b">
-      <default>false</default>
-      <summary>Glass on the top bar</summary>
-      <description>The same blur and tint on the top bar, while Glass is on.</description>
+      <summary>Glass colour opacity</summary>
+      <description>With Glass on and the GNOME Shell theme's colour: how much of that colour covers the glass, from 0 (only the blur and tint show) to 100 (the colour, solid). The tint does not change it.</description>
     </key>
     <key name="top-bar-mac" type="b">
       <default>true</default>

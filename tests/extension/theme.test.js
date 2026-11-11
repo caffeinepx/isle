@@ -23,33 +23,42 @@ test('the schema offers Black and Glass, Black by default', () => {
 test('glass shows what is behind it; black, and any name it doesn\'t know, is solid black', () => {
     Theme.setTheme('glass');
     assert.equal(Theme.translucent(), true);
-    assert.ok(Theme.blur());
+    assert.ok(Theme.fill()[3] < 1);
     for (const name of ['black', 'gnome', '']) {
         Theme.setTheme(name);
         assert.equal(Theme.translucent(), false);
-        assert.equal(Theme.blur(), null);
         assert.deepEqual(Theme.fill(), [0, 0, 0, 1]);
     }
 });
 
-test('the glass tint runs from clear glass to dark smoked glass, still blurred', () => {
-    // How light a mid-grey backdrop ends up, after the tone and the smoke (as glass.js draws it).
-    const tone = () => {
-        const b = Theme.blur(), [r, , , a] = Theme.fill();
-        const toned = b.lo + b.span * 0.3 ** b.gamma;
-        return toned * (1 - a) + r * a;
-    };
+test('the glass tint runs from clear glass to dark smoked glass, still see-through', () => {
+    // The smoke deepens and its colour darkens along the slider, never past opaque.
+    const smoke = () => Theme.fill()[3];
+    const shade = () => Theme.solid().reduce((sum, c) => sum + c, 0);
     Theme.setTheme('glass', 0);
-    const clear = [...Theme.fill()], light = tone();
-    assert.ok(Theme.blur());
-    Theme.setTheme('glass', 100);
-    assert.ok(Theme.blur() && tone() < light * 0.7);
+    const clear = [...Theme.fill()], light = [smoke(), shade()];
     Theme.setTheme('glass', 50);
-    const mid = tone();
+    const mid = [smoke(), shade()];
     Theme.setTheme('glass', 100);
-    assert.ok(mid < light && mid > tone());
+    const dark = [smoke(), shade()];
+    assert.ok(light[0] < mid[0] && mid[0] < dark[0] && dark[0] < 1);
+    assert.ok(light[1] > mid[1] && mid[1] > dark[1]);
     Theme.setTheme('black', 100);
     assert.deepEqual(Theme.fill(), [0, 0, 0, 1]);
     Theme.setTheme('glass', 0);
     assert.deepEqual(Theme.fill(), clear);
+});
+
+test('the shell colour lies over glass at its own opacity, whatever the tint', () => {
+    Theme.setShellFill([0.2, 0.4, 0.6, 1]);
+    Theme.setShellOpacity(0.25);
+    for (const tint of [0, 50, 100]) {
+        Theme.setTheme('glass', tint);
+        assert.deepEqual(Theme.fill(), [0.2, 0.4, 0.6, 0.25]);
+    }
+    Theme.setShellOpacity(1);
+    assert.deepEqual(Theme.solid().map(c => Math.round(c * 1000) / 1000), [0.2, 0.4, 0.6]);
+    Theme.setTheme('black');
+    assert.deepEqual(Theme.fill(), [0.2, 0.4, 0.6, 1]);
+    Theme.setShellFill(null);
 });

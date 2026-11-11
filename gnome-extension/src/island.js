@@ -10,7 +10,7 @@ import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import {px, uiScale} from './compat.js';
-import {GlassBackdrop} from './glass.js';
+import {IslandGlass} from './liquidGlass/islandGlass.js';
 import {RIM_FUNCTIONS, RIM_UNIFORMS, rimCode, rimUniforms} from './glow.js';
 import {effectPoint, shaderEffect} from './shader.js';
 import {GENTLE, Spring, SpringDriver} from './spring.js';
@@ -29,10 +29,6 @@ const SHAPE_PAD = 1;
  * for them: room for the overshoot (of the way still to go) and a nudge's stretch (CSS px) past the target. */
 const ROOM_OVERSHOOT = 0.1;
 const ROOM_SLACK = 16;
-/** How deep the glass's glow reaches in from its edge, in CSS pixels (see glass.js). */
-const GLASS_GLOW_REACH = 4;
-/** Up to this tall the glass keeps its colour down (a closed island, an alert); from the next, it is open. */
-const GLASS_CLOSED = 48, GLASS_OPEN = 140;
 
 /** How long a tint takes to come and go: a wash, and a glow (which lingers out). */
 const TINT_FADE = {wash: [450, 450], glow: [380, 1100], aura: [300, 500]};
@@ -208,9 +204,8 @@ export const Island = GObject.registerClass({
         this._springs = [this._width, this._height, this._radius, this._shoulder];
         this._driver = new SpringDriver(this, this._springs, () => this._sync());
 
-        // The glass theme's blurred backdrop, under the shape (see glass.js).
-        this._backdrop = new GlassBackdrop();
-        this.add_child(this._backdrop);
+        // The glass theme's liquid glass, just under the island (see liquidGlass/islandGlass.js).
+        this._glass = new IslandGlass(this);
         this._shape = new St.Widget({x: -SHAPE_PAD});
         this._fill = new ShapeFill();
         this._shape.add_effect(this._fill);
@@ -599,7 +594,6 @@ export const Island = GObject.registerClass({
             if (view.visible)
                 this._placeView(view);
         }
-        this._placeBackdrop(outerWidth, height, margin, width, room);
         this._syncShape();
         this._syncViews(room);
         this._queueGlow();
@@ -663,7 +657,7 @@ export const Island = GObject.registerClass({
     /** The theme changed: the shape in its colour, glass blurring what is behind, and everything Cairo paints in
      * the island's colour (the bot's badge ring, a call's corners) drawn again. A rare change: a walk is fine. */
     refreshTheme() {
-        this._backdrop.look = Theme.blur();
+        this._glass.enabled = Theme.translucent();
         this._sync();
         // Parts with more to change than a drawing (a call's rounded preview) follow in `syncTheme`; disabled
         // buttons take the look's dimming.
@@ -732,23 +726,6 @@ export const Island = GObject.registerClass({
         });
     }
 
-    /** The glass backdrop over the island as it is now drawn: its body, corners and shoulders (see `_box`). */
-    _placeBackdrop(outerWidth, height, margin, width, room) {
-        if (!this._monitor || !Theme.blur())
-            return;
-        const top = Math.min(this._topInset, height);
-        const fraction = this._islandFraction;
-        this._backdrop.place({
-            stageX: this._islandX, stageY: this._monitor.y,
-            width: room.width, height: room.height, bottom: height,
-            left: margin + fraction, right: margin + width + fraction,
-            radius: this._bodyRadius(height),
-            shoulder: top > 0 ? 0 : Math.min(margin, Math.max(0, height / 2)),
-            reach: GLASS_GLOW_REACH * uiScale(),
-            open: Math.max(0, Math.min(1, (height / uiScale() - GLASS_CLOSED) / (GLASS_OPEN - GLASS_CLOSED))),
-        });
-    }
-
     /** The radius of the body's bottom corners, `height` tall. */
     _bodyRadius(height) {
         const top = Math.min(this._topInset, height);
@@ -772,6 +749,8 @@ export const Island = GObject.registerClass({
 
     /** Stops the springs and a pending glow redraw. */
     _onDestroy() {
+        this._glass?.destroy();
+        this._glass = null;
         this._pulse?.stop();
         this._pulse = null;
         this._driver?.destroy();

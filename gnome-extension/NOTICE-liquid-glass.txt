@@ -1,0 +1,11 @@
+The glass behind the island (gnome-extension/src/liquidGlass/: its renderer, shaders and helpers) is taken from
+Liquid Glass, https://github.com/ryohsuke1231/liquid-glass, under the MIT License, which allows its use in Isle
+under the GNU General Public License, version 3 or later. The MIT License's text is in
+gnome-extension/src/liquidGlass/LICENSE.
+
+Copyright (c) 2026 Ryosuke Watanabe
+
+The files are Liquid Glass's built JavaScript as it was, but for diagnostics.js (a stand-in for its own),
+settings.js (fixed values in place of its settings) and islandGlass.js (adapted from its isleGlass), which are
+Isle's. shaders/glass.frag has one change of Isle's: an early exit that draws only the drop shadow outside the
+glass, where the full path's result is the same.
