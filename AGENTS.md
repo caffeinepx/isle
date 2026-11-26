@@ -77,6 +77,14 @@ Notes:
 - Sun/moon world clocks on the Calendar page.
 - Page flipping by any unused scroll or a sideways swipe (`expanded.js`), instead of upstream's header-only flip.
 - The media page's shallower wash, as a `wash` uniform in the shape shader.
+
+### Lyrics from four sources (daemon + extension)
+- `crates/isle-daemon/src/media/lyrics/`: `mod.rs` plus `unison.rs`, `lrcred.rs`, `lrclib.rs` and `kugou.rs`, tried
+  in that order. They replace upstream's single `media/lyrics.rs`. TTML parsing lives in `crates/isle-core/src/ttml.rs`.
+- The lyrics' source button (`.isle-lyrics-source` in `stylesheet.css`, in `pages/media.js`) sits beside upstream's
+  lyrics pin. If upstream changes `media/lyrics.rs`, port the change into `lyrics/mod.rs` instead of restoring the file.
+- Because of these, the installed `isled` must be built from `personal`
+  (`cargo build --release --locked -p isle-daemon`). Upstream's release binary or installer lacks them.
 - The gschema keeps this branch's `island-theme` migration text.
 
 ## Installing into a running session (danger)
