@@ -71,7 +71,27 @@ fn threads() -> i32 {
         })
 }
 
+/// Where Isle for Windows downloaded the models, as it says (ISLE_WHISPER_MODELS: its known folder, which follows a
+/// moved one where %LOCALAPPDATA% may not); else %LOCALAPPDATA%\Isle\models. Built there without Vulkan, on the
+/// processor: `cargo build -p isle-whisper --no-default-features --release`, with CMAKE_C_FLAGS_RELEASE and
+/// CMAKE_CXX_FLAGS_RELEASE set to `/MT /O2 /Ob2 /DNDEBUG` (as the release workflow does): with Visual Studio's generator
+/// the cmake crate leaves out the optimization, and whisper.cpp is then about seven times slower.
+#[cfg(windows)]
+fn models_dir() -> PathBuf {
+    std::env::var_os("ISLE_WHISPER_MODELS")
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute())
+        .unwrap_or_else(|| {
+            std::env::var_os("LOCALAPPDATA")
+                .map(PathBuf::from)
+                .unwrap_or_default()
+                .join("Isle")
+                .join("models")
+        })
+}
+
 /// Where `isle-setup-voice` put the models: `$XDG_DATA_HOME`, else `~/.local/share`.
+#[cfg(not(windows))]
 fn models_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)

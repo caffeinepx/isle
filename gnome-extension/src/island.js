@@ -13,7 +13,8 @@ import {px, uiScale} from './compat.js';
 import {IslandGlass} from './liquidGlass/islandGlass.js';
 import {RIM_FUNCTIONS, RIM_UNIFORMS, rimCode, rimUniforms} from './glow.js';
 import {effectPoint, shaderEffect} from './shader.js';
-import {GENTLE, Spring, SpringDriver} from './spring.js';
+import {pickBoxes} from './shapeRules.js';
+import {GENTLE, ISLAND, Spring, SpringDriver} from './spring.js';
 import * as Theme from './theme.js';
 import {fence, setEnabled, slideBy} from './widgets.js';
 
@@ -25,8 +26,8 @@ const GLIDE_MS = 360;
 /** The shape layer reaches this far past the island on each side, in stage pixels: it covers the fraction of
  * one the island is drawn off its place, whatever the scale. */
 const SHAPE_PAD = 1;
-/** While the island moves, the layers drawn by shaders keep one size, as a new one makes new textures (and a new blur)
- * for them: room for the overshoot (of the way still to go) and a nudge's stretch (CSS px) past the target. */
+/** While the island moves, the layers drawn by shaders keep one size, as a new one makes new textures for them: room
+ * for the overshoot (of the way still to go) and a nudge's stretch (CSS px) past the target. */
 const ROOM_OVERSHOOT = 0.1;
 const ROOM_SLACK = 16;
 
@@ -44,6 +45,8 @@ const BREATH_MS = 1400;
 const BREATHS = 4;
 /** The 'aura' glow is soft: it is drawn as at 1/this of the size, scaled up. */
 const GLOW_SCALE = 2;
+/** The pointer's buttons, any of them held. */
+const PRESSED = Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON2_MASK | Clutter.ModifierType.BUTTON3_MASK;
 
 // The outline `_box` gives, in GLSL, as (how far inside, the edge's normal) for the nearest edge: of the body below
 // the top bar (its sides and rounded bottom), and of the band above it with the shoulders that flare from it. A pill
@@ -168,7 +171,7 @@ const FADE_IN_DELAY = 120;
  * pixels only, never a scale: a scaled picture or text is resampled every frame and seems to shiver. */
 const VIEW_SHIFT = 8;
 /** A pill's hairline on a look with none of its own (black): faint, lit from above. */
-const PILL_EDGE = {color: [1, 1, 1], top: 0.16, bottom: 0.06};
+const PILL_EDGE = {color: [1, 1, 1], top: 0.1, bottom: 0.04};
 /** Below this shoulder size (CSS px) the corners may climb into the top bar, so the island rounds smoothly. */
 const SHOULDER_FADE = 4;
 
@@ -194,8 +197,8 @@ export const Island = GObject.registerClass({
 
         /** Height of the top bar the island grows out of; 0 for none. */
         this._topInset = 0;
-        /** A pill's room above it, in stage pixels; null for the notch (see `pillGap`). */
-        this._pillGap = null;
+        /** A pill's room above it at rest, in stage pixels; null for the notch (see `pillGap`). */
+        this._restGap = null;
         this._hovered = false;
         this._autoHidden = false;
         this._band = 0;
@@ -225,7 +228,9 @@ export const Island = GObject.registerClass({
         this._height = new Spring(0);
         this._radius = new Spring(0, GENTLE);
         this._shoulder = new Spring(0, GENTLE);
-        this._springs = [this._width, this._height, this._radius, this._shoulder];
+        /** A pill's room above it as it is now: more while open than closed (see `morph`). */
+        this._gap = new Spring(0, GENTLE);
+        this._springs = [this._width, this._height, this._radius, this._shoulder, this._gap];
         this._driver = new SpringDriver(this, this._springs, () => this._sync());
 
         // The glass theme's liquid glass, just under the island (see liquidGlass/islandGlass.js).
@@ -264,6 +269,11 @@ export const Island = GObject.registerClass({
         this.add_child(this._viewsLayer);
         this._stageEnd = fence(this._stage);
         this.connect('destroy', () => this._onDestroy());
+    }
+
+    /** The view it shows, or is fading in. */
+    get view() {
+        return this._view;
     }
 
     /** Whether it is still growing or shrinking to its size. */
@@ -305,17 +315,53 @@ export const Island = GObject.registerClass({
         return super.vfunc_leave_event(event);
     }
 
-    /** Shaped as a pill (Settings → Shape) `gap` px below the top, round all over and with no shoulders; null for the
-     * notch. The island itself stays at the top, so the room above still takes the pointer. */
+    /** Pressed here and dragged off, the press holds the pointer, so its leave never comes, and a release over a
+     * window goes to the window, past the shell. Until the buttons are up, where the pointer is is read again as it
+     * moves. */
+    vfunc_button_press_event() {
+        if (!this._releaseWatch) {
+            // GNOME 47 and later have it on the backend; 46 by the display.
+            const tracker = global.backend.get_cursor_tracker?.() ?? Meta.CursorTracker.get_for_display(global.display);
+            this._releaseTracker = tracker;
+            this._releaseWatch = tracker.connect('position-invalidated', () => {
+                if (global.get_pointer()[2] & PRESSED)
+                    return;
+                this._unwatchRelease();
+                this.syncHover();
+            });
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    /** Let go on it: nothing to read again. */
+    vfunc_button_release_event() {
+        this._unwatchRelease();
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    _unwatchRelease() {
+        if (this._releaseWatch)
+            this._releaseTracker.disconnect(this._releaseWatch);
+        this._releaseWatch = 0;
+    }
+
+    /** Shaped as a pill (Settings → Shape) `gap` px below the top at rest, round all over and with no shoulders; null
+     * for the notch. The island itself stays at the top, so the room above still takes the pointer. */
     set pillGap(gap) {
-        if (gap === this._pillGap)
+        if (gap === this._restGap)
             return;
-        this._pillGap = gap;
+        this._restGap = gap;
+        this._gap.reset(gap ?? 0);
         this._sync();
     }
 
     get pillGap() {
-        return this._pillGap;
+        return this._restGap;
+    }
+
+    /** A pill's room above it right now; null for the notch. */
+    get _pillGap() {
+        return this._restGap === null ? null : this._gap.value;
     }
 
     /** The height of the bar the island grows out of; its body starts below. */
@@ -455,19 +501,23 @@ export const Island = GObject.registerClass({
         const {x: monitorX, y: top, width: monitorWidth} = this._monitor;
         const bodyWidth = Math.max(0, this._width.target);
         const bodyLeft = monitorX + (monitorWidth - bodyWidth) / 2;
-        return x >= bodyLeft && x + width <= bodyLeft + bodyWidth && y >= top + (this._pillGap ?? 0) &&
+        return x >= bodyLeft && x + width <= bodyLeft + bodyWidth && y >= top + (this._restGap === null ? 0 : this._gap.target) &&
             y + height <= top + Math.max(0, this._height.target);
     }
 
-    /** Animates to `size` ({width, height, radius, shoulder}) and shows `view`, already sized to fit. */
-    morph(size, view) {
+    /** Animates to `size` ({width, height, radius, shoulder}) and shows `view`, already sized to fit. With `gentle`,
+     * its height goes there without overshooting: a view growing a line at a time (the assistant's answer as it comes)
+     * would bounce past each line and back. */
+    morph(size, view, {gentle = false} = {}) {
         // Content travels with the shape: out with it as it grows, in from it as it shrinks.
         const growing = size.height + size.width > this._height.target + this._width.target;
         this._pointerAtMorph = global.get_pointer();
         this._width.setTarget(size.width);
-        this._height.setTarget(size.height);
+        this._height.setTarget(size.height, gentle ? GENTLE : ISLAND);
         this._radius.setTarget(size.radius);
         this._shoulder.setTarget(size.shoulder);
+        if (this._restGap !== null && size.gap !== undefined)
+            this._gap.setTarget(size.gap);
 
         // The first shape appears without animating: an island of zero size
         // is on no monitor, so it would get no frames to animate with.
@@ -596,17 +646,36 @@ export const Island = GObject.registerClass({
         }
     }
 
-    /** Faded away, the island leaves what is under it to the pointer: only its top band brings it back. */
+    /** The pointer is the island's only over its shape: beside it (below a hanging notch's shoulders, past its rounded
+     * corners), what is under it gets it. Faded away, only its top band brings it back. */
     vfunc_pick(context) {
-        if (!this._autoHidden) {
-            // Clutter picks the children itself only for a class that keeps its own pick: here, they are picked too.
-            super.vfunc_pick(context);
-            for (const child of this.get_children())
-                child.pick(context);
+        if (this._autoHidden) {
+            if (this._band > 0)
+                this.pick_box(context, new Clutter.ActorBox({x1: 0, y1: 0, x2: this.width, y2: this._band}));
             return;
         }
-        if (this._band > 0)
-            this.pick_box(context, new Clutter.ActorBox({x1: 0, y1: 0, x2: this.width, y2: this._band}));
+        // Worked out again only once the shape changed (see `_sync`).
+        if (!this._pickShape) {
+            const height = Math.max(0, this._height.value);
+            const box = this._box(height);
+            const {shape, body} = pickBoxes({...box, height, left: box.left + this._islandFraction,
+                right: box.right + this._islandFraction, pill: this._pillGap !== null});
+            const boxes = list => list.map(({x1, y1, x2, y2}) => new Clutter.ActorBox({x1, y1, x2, y2}));
+            this._pickShape = {shape: boxes(shape), body: boxes(body)};
+        }
+        for (const box of this._pickShape.shape)
+            this.pick_box(context, box);
+        // Clutter picks the children itself only for a class that keeps its own pick: here, they are picked too. The
+        // views (the only ones taking the pointer) cut to the body, its corners a few rows at a time, as drawn.
+        for (const child of this.get_children()) {
+            if (child !== this._viewsLayer)
+                child.pick(context);
+        }
+        for (const box of this._pickShape.body) {
+            context.push_clip(box);
+            this._viewsLayer.pick(context);
+            context.pop_clip();
+        }
     }
 
     /** Takes the shape it is heading for at once: moved to another display, where the shape it had is no longer
@@ -690,12 +759,16 @@ export const Island = GObject.registerClass({
     }
 
     // A view that changes width moves its edges at once; the one shown glides there instead (FLIP: it is put in its
-    // new place, offset back to where it was, and slid to none in whole pixels), as the shape springs after.
+    // new place, offset back to where it was, and slid to none in whole pixels), as the shape springs after. Another
+    // (an alert laid out ahead, out of sight) is placed as it shows: placed here, as the stage lays it out, it needed
+    // laying out again in the same frame, and Clutter warned it "needs an allocation".
     _onViewWidth(view) {
+        if (view !== this._view)
+            return;
         const before = this._monitor ? view.x + this._islandX + this._stageX : null;
         this._placeView(view);
         // One that keeps its middle still (the closed island's clock) grows at its sides instead.
-        if (before === null || view !== this._view || !view.mapped || view.keepsMiddle || !St.Settings.get().enable_animations)
+        if (before === null || !view.mapped || view.keepsMiddle || !St.Settings.get().enable_animations)
             return;
         const offset = view.translation_x + before - (view.x + this._islandX + this._stageX);
         if (offset === 0)
@@ -759,6 +832,7 @@ export const Island = GObject.registerClass({
 
     /** Sizes and places everything from the springs' current values; runs every animation frame. */
     _sync() {
+        this._pickShape = null;
         const width = Math.max(0, this._width.value);
         const height = Math.max(0, this._height.value);
         // The actor spans the body plus a shoulder on each side.
@@ -958,6 +1032,7 @@ export const Island = GObject.registerClass({
     _onDestroy() {
         this._glass?.destroy();
         this._glass = null;
+        this._unwatchRelease();
         this._pulse?.stop();
         this._pulse = null;
         this._liftTimeline?.stop();

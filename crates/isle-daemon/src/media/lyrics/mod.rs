@@ -26,11 +26,12 @@ use ureq::Body;
 use ureq::http::Response;
 
 use super::art::fnv1a;
+use super::netease;
 use crate::store::cache_dir;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Who is asking, as the services ask to be told (lrc.red wants a way to get in touch).
-const USER_AGENT: &str = concat!(
+pub(super) const USER_AGENT: &str = concat!(
     "Isle/",
     env!("CARGO_PKG_VERSION"),
     " (https://github.com/zickrian/isle; contact: https://github.com/zickrian/isle/issues)"
@@ -220,34 +221,80 @@ const SERVICES: [Service; 4] = [
     },
 ];
 
-/// Looks up lyrics, consulting the disk cache first. Blocking.
-pub fn fetch(query: &TrackQuery) -> Lyrics {
+/// Looks up lyrics, consulting the disk cache first; with `netease`, there too when none of the
+/// main services has them. Blocking.
+pub fn fetch(query: &TrackQuery, netease: bool) -> Lyrics {
     let (title, artist) = search_terms(&query.title, &query.artist);
     // Without an artist it is rarely a song (a browser tab called
     // "Instagram"), and searching would match any song of that name.
     if title.is_empty() || artist.is_empty() || query.length_s > LONGEST_SONG_S {
         return query.status(LyricsStatus::NotFound);
     }
-    let cache = cache_path(query);
+    let cache = cache_path(query, "lyrics");
+    let lyrics = match cached(&cache) {
+        Some(cached) => cached,
+        None => {
+            let lyrics = match ask_each(query, &title, &artist) {
+                Ok(lyrics) => lyrics,
+                Err(err) => {
+                    warn!("lyrics lookup failed: {err}");
+                    return query.status(err.status());
+                }
+            };
+            // Misses too, with the file's time saying when (see `cached`).
+            store(&cache, &lyrics);
+            lyrics
+        }
+    };
+    if !netease || lyrics.status != LyricsStatus::NotFound {
+        return lyrics;
+    }
+    // Its answers in a cache of their own: the main services' miss stays one with NetEase off again.
+    let cache = cache_path(query, "lyrics-netease");
     if let Some(cached) = cached(&cache) {
         return cached;
     }
-
-    let lyrics = match ask_each(query, &title, &artist) {
-        Ok(lyrics) => lyrics,
-        Err(err) => {
-            warn!("lyrics lookup failed: {err}");
-            return query.status(err.status());
+    match netease::lookup(query, &title, &artist) {
+        Ok(found) => {
+            let (status, lines, source) = match found {
+                Some((status, lines)) => (
+                    status,
+                    lines,
+                    Some(Source {
+                        name: "NetEase".into(),
+                        url: "https://music.163.com".into(),
+                    }),
+                ),
+                None => (LyricsStatus::NotFound, Vec::new(), None),
+            };
+            let lyrics = Lyrics {
+                track: query.key(),
+                status,
+                lines,
+                source,
+            };
+            store(&cache, &lyrics);
+            lyrics
         }
-    };
-    // Misses too, with the file's time saying when (see `cached`).
-    if let Some(parent) = cache.parent() {
+        // Not kept, so the song is asked for again when it next plays; the earlier answer stands.
+        Err(err) => {
+            warn!("NetEase lyrics lookup failed: {err}");
+            lyrics
+        }
+    }
+}
+
+/// Keeps `lyrics` at `path`, for [`cached`].
+fn store(path: &Path, lyrics: &Lyrics) {
+    if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    if let Ok(json) = serde_json::to_string(&lyrics) {
-        let _ = fs::write(cache, json);
+    if let Ok(json) = serde_json::to_string(lyrics) {
+        let _ = fs::write(path, json);
     }
-    lyrics
+    if let Some(dir) = path.parent() {
+        crate::store::prune_newest(dir, crate::store::CACHED_SONGS);
+    }
 }
 
 /// Asks the services in turn, stopping at the first with synced lines; the rest of what they
@@ -415,10 +462,10 @@ fn same_title(name: Option<&str>, title: &str) -> bool {
         })
 }
 
-/// Where the track's lyrics are cached, named by a hash of its key.
-fn cache_path(query: &TrackQuery) -> PathBuf {
+/// Where the track's lyrics are cached in `folder`, named by a hash of its key.
+fn cache_path(query: &TrackQuery, folder: &str) -> PathBuf {
     cache_dir()
-        .join("lyrics")
+        .join(folder)
         .join(format!("{:016x}.json", fnv1a(&query.key())))
 }
 
@@ -435,7 +482,7 @@ mod tests {
             length_s: 3.0 * 60.0 * 60.0,
         };
         // Answered at once, without the network or the cache.
-        assert_eq!(fetch(&query).status, LyricsStatus::NotFound);
+        assert_eq!(fetch(&query, true).status, LyricsStatus::NotFound);
     }
 
     #[test]

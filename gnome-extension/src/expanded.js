@@ -10,8 +10,9 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import {timerColor} from './compact.js';
-import {VERTICAL, onUiScale, px, uiScale} from './compat.js';
+import {VERTICAL, iconSize, onUiScale, px, uiScale} from './compat.js';
 import * as Format from './format.js';
+import {tallPageHeight} from './notificationRules.js';
 import * as Playback from './playback.js';
 import {watchClock} from './wallClock.js';
 import {Bars, PrivacyDots, RecordingDot, Ring, easeTo, fence, icon, iconButton, label, slideBy} from './widgets.js';
@@ -28,6 +29,11 @@ export const LARGE_WIDTH = 720;
 export const LARGE_PAGE_HEIGHT = 210;
 /** Room below the page, as at its sides (.isle-page): 20 px all round, cards' 12 px corners concentric with the 32. */
 export const BOTTOM_PADDING = 20;
+
+/** With Settings → Behaviour → Switch tabs on hover: the pointer rests this long on a tab before its page opens
+ * (ms), so passing over the tabs opens none; and not this soon after the island opened under the pointer. */
+const HOVER_TAB_MS = 150;
+const HOVER_TAB_AFTER_OPEN_MS = 400;
 
 /** Each page's tab: its icon, and the label shown while it is open. */
 const TABS = {
@@ -97,10 +103,17 @@ export const ExpandedView = GObject.registerClass({
         // Some pages (Call) have no tab until there is something on them.
         this._index = Math.max(0, pages.findIndex(page => page.available));
         this._active = false;
+        this._idle = false;
+        this._activeSince = 0;
+        this._hoverTabId = 0;
+        /** Where the pointer was as hovering last opened a page (see `_onTabHover`). */
+        this._hoverTabAt = null;
         this._width = px(EXPANDED_WIDTH);
         this._lastFlip = 0;
         /** The scroll gesture in progress: travel so far, and whether it flipped. */
         this._gesture = {dx: 0, dy: 0, flipped: false, at: 0};
+        /** With Settings → Alerts → Taller page, the room the Notifications page grows into (see `notificationsRoom`). */
+        this._notificationsRoom = null;
         /** Set once smooth scrolling is seen; its click-style copies are then dropped. */
         this._smoothScrolling = false;
         // Sideways scrolls flip pages before a list or the lyrics see them.
@@ -234,7 +247,7 @@ export const ExpandedView = GObject.registerClass({
         this._tabs = this._pages.map(page => {
             const {icon: iconName, label: text} = TABS[page.name];
             const glyph = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
-            const tabIcon = new St.Icon({gicon: icon(iconName), icon_size: 16});
+            const tabIcon = new St.Icon({gicon: icon(iconName), icon_size: iconSize(16)});
             glyph.add_child(tabIcon);
             // Something new waits on this page (unseen notifications).
             const badge = new St.Widget({
@@ -264,13 +277,45 @@ export const ExpandedView = GObject.registerClass({
             // Drawn in lines; filled while its page is open (`-fill`, see `_syncTabs`).
             const entry = {page, tab, icon: tabIcon, name, nameClip, badge, gicons: [icon(iconName), icon(`${iconName}-fill`)]};
             // Its page wherever it is now: the tabs may be put in another order (`order`).
-            tab.connect('clicked', () => this.showPage(this._pages.indexOf(page)));
-            // Hovering fades its icon only: nothing else of the tabs changes.
-            tab.connect('notify::hover', () => this._syncTabIcon(entry));
+            tab.connect('clicked', () => {
+                this._cancelHoverTab();
+                this.showPage(this._pages.indexOf(page));
+            });
+            // Hovering fades its icon only: nothing else of the tabs changes, unless hovering opens pages (Settings).
+            tab.connect('notify::hover', () => {
+                this._syncTabIcon(entry);
+                this._onTabHover(entry);
+            });
             tabs.add_child(tab);
             return entry;
         });
         return tabs;
+    }
+
+    /** With hovering set to open pages: the tab's page, once the pointer has rested on it. */
+    _onTabHover({page, tab}) {
+        this._cancelHoverTab();
+        if (!tab.hover || !this._active || !this._settings.get_boolean('hover-tabs') || page === this.page ||
+            GLib.get_monotonic_time() / 1000 - this._activeSince < HOVER_TAB_AFTER_OPEN_MS)
+            return;
+        // The tabs slide as one opens: a tab that came under a pointer at rest was not pointed at.
+        const [x, y] = global.get_pointer();
+        if (this._hoverTabAt && Math.abs(x - this._hoverTabAt[0]) < 2 && Math.abs(y - this._hoverTabAt[1]) < 2)
+            return;
+        this._hoverTabId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOVER_TAB_MS, () => {
+            this._hoverTabId = 0;
+            if (tab.hover && this._active) {
+                this._hoverTabAt = global.get_pointer();
+                this.showPage(this._pages.indexOf(page));
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _cancelHoverTab() {
+        if (this._hoverTabId)
+            GLib.source_remove(this._hoverTabId);
+        this._hoverTabId = 0;
     }
 
     /** The tab's icon as bright as its state (open, hovered or idle), fading with its background. */
@@ -349,6 +394,9 @@ export const ExpandedView = GObject.registerClass({
         });
         for (const page of this._pages) {
             page.x_expand = page.y_expand = true;
+            // At its own height from the top, whatever the area's: while a taller page slides out (or in), the
+            // area keeps its room, and the other page's content stays where it rests as the island grows or shrinks.
+            page.y_align = Clutter.ActorAlign.START;
             page.hide();
             this._pager.add_child(page);
         }
@@ -378,14 +426,39 @@ export const ExpandedView = GObject.registerClass({
         if (large === this._large)
             return;
         this._large = large;
-        for (const page of this._pages)
-            page.pageHeight = large ? LARGE_PAGE_HEIGHT : PAGE_HEIGHT;
+        for (const page of this._pages) {
+            // Its type larger too (the stylesheet's "Large type").
+            if (large)
+                page.add_style_class_name('isle-large');
+            else
+                page.remove_style_class_name('isle-large');
+        }
+        this._syncPageHeights();
         this._syncWidth();
         this.syncHeight();
     }
 
     get large() {
         return Boolean(this._large);
+    }
+
+    /** Settings → Alerts → Taller page (#94): the room below the header down to the middle of the display (CSS px),
+     * which the Notifications page grows into; null for it as tall as the others. */
+    set notificationsRoom(room) {
+        if (room === this._notificationsRoom)
+            return;
+        this._notificationsRoom = room;
+        this._syncPageHeights();
+        this.syncHeight();
+    }
+
+    /** Each page as tall as Size says, the Notifications page taller with Taller page on. */
+    _syncPageHeights() {
+        const height = this._large ? LARGE_PAGE_HEIGHT : PAGE_HEIGHT;
+        for (const page of this._pages) {
+            page.pageHeight = page.name === 'notifications' && this._notificationsRoom !== null
+                ? tallPageHeight(height, this._notificationsRoom, this._large) : height;
+        }
     }
 
     /** Sizes the pages' area to the open page, telling the island when that is another height: it grows or shrinks
@@ -586,7 +659,9 @@ export const ExpandedView = GObject.registerClass({
             return;
         this._active = active;
         this.page.setActive(active);
+        this._cancelHoverTab();
         if (active) {
+            this._activeSince = GLib.get_monotonic_time() / 1000;
             this._updateHeader();
             this._tickClock();
             // Pages that changed since the warm-up closed, once the island has opened.
@@ -690,6 +765,14 @@ export const ExpandedView = GObject.registerClass({
     }
 
     /** Focus ring, music bars, privacy dots and the recording pill. */
+    /** Whether the user is away (the controller's idle watch); the header's bars rest meanwhile. */
+    set idle(idle) {
+        if (idle === this._idle)
+            return;
+        this._idle = idle;
+        this._updateHeader();
+    }
+
     _updateHeader() {
         const {nowPlaying, pomodoro} = this._daemon.state;
         const timerActive = pomodoro && pomodoro.phase !== 'idle';
@@ -704,7 +787,8 @@ export const ExpandedView = GObject.registerClass({
         // pause never change the header's width.
         this._headerBars.visible = Playback.showsClosed(nowPlaying) && !this.pageNamed('music')?.hidden;
         this._headerBars.opacity = playing ? 255 : PAUSED_BARS_OPACITY;
-        this._headerBars.playing = this._active && playing;
+        // At rest with the user away (no input for a while), as the closed island's bars: nobody is watching.
+        this._headerBars.playing = this._active && playing && !this._idle;
 
         const privacy = this._settings.get_boolean('privacy-indicators') ? this._privacy : {};
         // On a call the microphone is a given (the green Call tab says so), unless another app records too.
@@ -974,6 +1058,7 @@ export const ExpandedView = GObject.registerClass({
     /** Lets go of the timers and the signals of objects that outlive the view. */
     _onDestroy() {
         this._endOpenWarm();
+        this._cancelHoverTab();
         St.ThemeContext.get_for_stage(global.stage).disconnect(this._themeChanged);
         this._stopClock();
         this._stopRecordingTick();

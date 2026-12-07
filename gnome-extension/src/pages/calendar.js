@@ -14,9 +14,9 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {REMINDER_LATE_MS, occurrenceKey, parseReminderId, spanOf, standsInFor} from '../calendarRules.js';
-import {VERTICAL, onUiScale, px} from '../compat.js';
+import {VERTICAL, iconSize, onUiScale, px} from '../compat.js';
 import * as Format from '../format.js';
-import {icon, iconButton, label} from '../widgets.js';
+import {icon, iconButton, label, underGear} from '../widgets.js';
 import {DayNightIcon} from '../weatherScene.js';
 import * as WorldClocks from '../worldClocks.js';
 import {Page} from './page.js';
@@ -337,13 +337,6 @@ export const CalendarPage = GObject.registerClass({
         this._dayName = label('', 'isle-cal-day-name', {x_expand: true});
         this._dayName.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         header.add_child(this._dayName);
-        this._worldButton = iconButton('isle-globe', 'isle-button-flat isle-cal-world-toggle',
-            () => this._setShowingWorld(!this._showingWorld), {size: 13, accessibleName: 'World clocks'});
-        this._worldButton.y_align = Clutter.ActorAlign.CENTER;
-        this._worldButton.visible = false;
-        // Drawn white: dimmed while off, as the tabs' icons.
-        this._worldButton.child.opacity = 150;
-        header.add_child(this._worldButton);
         this._todayButton = new St.Button({style_class: 'isle-cal-today', label: 'Today', can_focus: true, y_align: Clutter.ActorAlign.CENTER});
         this._todayButton.connect('clicked', () => this._goToToday());
         header.add_child(this._todayButton);
@@ -352,10 +345,19 @@ export const CalendarPage = GObject.registerClass({
             y_align: Clutter.ActorAlign.CENTER, visible: false});
         this._doneButton.connect('clicked', () => this._setPicking(false));
         header.add_child(this._doneButton);
+        this._worldButton = iconButton('isle-globe', 'isle-button-flat isle-cal-world-toggle',
+            () => this._setShowingWorld(!this._showingWorld), {size: 13, accessibleName: 'World clocks'});
+        this._worldButton.y_align = Clutter.ActorAlign.CENTER;
+        this._worldButton.visible = false;
+        // Drawn white: dimmed while off, as the tabs' icons.
+        this._worldButton.child.opacity = 150;
+        // The last icon on the page's right edge: under the header's gear.
+        underGear(this._worldButton);
+        header.add_child(this._worldButton);
         column.add_child(header);
 
         this._entry = new St.Entry({style_class: 'isle-entry isle-cal-add', can_focus: true, x_expand: true});
-        this._entry.set_primary_icon(new St.Icon({gicon: icon('isle-plus-symbolic'), icon_size: 13, style_class: 'isle-task-add-icon'}));
+        this._entry.set_primary_icon(new St.Icon({gicon: icon('isle-plus-symbolic'), icon_size: iconSize(13), style_class: 'isle-task-add-icon'}));
         const text = this._entry.clutter_text;
         text.connect('activate', () => this._add());
         // How the line reads, as it is typed (see `_previewLine`).
@@ -375,7 +377,7 @@ export const CalendarPage = GObject.registerClass({
         this._targetName.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._target.add_child(this._targetDot);
         this._target.add_child(this._targetName);
-        this._target.add_child(new St.Icon({gicon: icon('isle-chevron-down-symbolic'), icon_size: 10,
+        this._target.add_child(new St.Icon({gicon: icon('isle-chevron-down-symbolic'), icon_size: iconSize(10),
             style_class: 'isle-cal-target-arrow', y_align: Clutter.ActorAlign.CENTER}));
         // The end of the field: when the line typed takes place, then the chip (once there is a choice).
         this._preview = label('', 'isle-cal-preview', {y_align: Clutter.ActorAlign.CENTER, visible: false});
@@ -1030,7 +1032,7 @@ export const CalendarPage = GObject.registerClass({
             account.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             box.add_child(account);
         }
-        const tick = new St.Icon({gicon: icon('isle-check-symbolic'), icon_size: 12, style_class: 'isle-cal-target-tick',
+        const tick = new St.Icon({gicon: icon('isle-check-symbolic'), icon_size: iconSize(12), style_class: 'isle-cal-target-tick',
             y_align: Clutter.ActorAlign.CENTER, opacity: chosen ? 255 : 0});
         box.add_child(tick);
         const row = new St.Button({style_class: 'isle-cal-target-row', child: box, x_expand: true, can_focus: true});

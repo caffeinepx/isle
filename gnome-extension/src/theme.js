@@ -5,6 +5,8 @@
 // behind it (liquidGlass/), under a smoke of that same colour. What Cairo paints in the island's colour asks here;
 // CSS does the rest. Settings loads it too: no shell imports.
 
+import {AI} from './palette.js';
+
 const LOOKS = {
     black: {fill: [0, 0, 0, 1], solid: [0, 0, 0], edge: null},
     // Clear liquid glass: what is behind blurred as it is, its light and colour kept (a touch brighter, as glass
@@ -59,9 +61,9 @@ export function setShellOpacity(opacity) {
 /** The look in use, glass with its tint. */
 const look = () => current === 'glass' ? tinted : LOOKS[current];
 
-/** Whether the island shows what is behind it (glass), with all on it made to match. */
+/** Whether the island shows what is behind it (glass or clear glass), with all on it made to match. */
 export function translucent() {
-    return current === 'glass';
+    return current === 'glass' || current === 'clear';
 }
 
 /** The island's colour as RGBA in 0..1; glass lets the blur behind show through. */
@@ -92,4 +94,11 @@ export function edge() {
  * glass, whose lighter grey would dull it (an icon, a ring, a badge). */
 export function semantic(rgb) {
     return current === 'black' ? rgb : rgb.map(c => c + (1 - c) * 0.25);
+}
+/** An alert's colour from its tone's name in `colors`: an AI's own colour (palette.js `AI`) as it is on every look,
+ * any other through `semantic`; `colors.neutral` for a tone not known. */
+export function toneColor(tone, colors) {
+    if (Object.hasOwn(AI, tone ?? ''))
+        return AI[tone];
+    return semantic(Object.hasOwn(colors, tone ?? '') ? colors[tone] : colors.neutral);
 }

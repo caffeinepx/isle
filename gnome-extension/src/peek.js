@@ -11,7 +11,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {BotIcon} from './botIcon.js';
-import {VERTICAL, onUiScale, px} from './compat.js';
+import {VERTICAL, iconSize, onUiScale, px} from './compat.js';
 import * as Palette from './palette.js';
 import * as Theme from './theme.js';
 import {Art, LevelBar, Ring, VolumeGlyph, WrapLayout, cornerClose, icon, isSymbolic, ownIcon, pillButton, playMotion,
@@ -19,15 +19,18 @@ import {Art, LevelBar, Ring, VolumeGlyph, WrapLayout, cornerClose, icon, isSymbo
 
 /** The widest an alert gets; narrower, it fits its content. Sizes are in CSS pixels (see `px`). */
 const MAX_WIDTH = 380;
-/** Room round the badge, as much on every side (see .isle-peek-row); PEEK_RADIUS in controller.js is the
- * badge's radius plus this, so the corners follow it. */
-const PADDING = 12;
+/** Room round the badge, as much on every side (see .isle-peek-row); a pill's alert's corners (PEEK_RADIUS in
+ * controller.js) are the badge's radius plus this, so they follow it. */
+const PADDING = 9;
+/** Room at its right end, where words, a figure or a button end: further in than the round badge, clear of the
+ * corner's curve (see .isle-peek-row). */
+const END_PADDING = 14;
 /** Room round one lit along its edges (an agent's ask): its buttons clear of the light (see .isle-peek-row-glow). */
 const GLOW_PADDING = 16;
 /** Height of the part that hangs below the top bar: the badge and its room above and below. */
 const HEIGHT = 32 + 2 * PADDING;
 /** A two-line title's width: the widest alert less its padding, badge (32) and spacing (10). */
-const TITLE_WRAP_WIDTH = MAX_WIDTH - 2 * PADDING - 42;
+const TITLE_WRAP_WIDTH = MAX_WIDTH - PADDING - END_PADDING - 42;
 /** The widest an alert that asks (Allow, Deny…) gets; narrower, it fits what it says. The assistant is this big beside it. */
 const DECISION_WIDTH = 440;
 /** As wide as its buttons need, up to this (the open island is 600); past it, they go on to a line below. */
@@ -53,11 +56,8 @@ const TONE_COLORS = {
     good: Palette.GREEN,
     focus: Palette.GREEN,
     bad: Palette.RED,
-    // The plans' colours on the Usage page (see pages/usage.js).
-    claude: [0.85, 0.47, 0.34],
-    codex: [0.06, 0.64, 0.5],
-    grok: [0.93, 0.94, 0.96],
-    agy: [0.3, 0.55, 1],
+    // The AIs' own colours, as on the Usage page.
+    ...Palette.AI,
     warn: Palette.ORANGE,
     break: Palette.BLUE,
     calendar: Palette.BLUE,
@@ -106,11 +106,11 @@ export const PeekView = GObject.registerClass({
 
         // Leading: one of these sits in the badge bin.
         this._badge = new St.Bin({y_align: Clutter.ActorAlign.CENTER});
-        this._icon = new St.Icon({icon_size: 16});
+        this._icon = new St.Icon({icon_size: iconSize(16)});
         // Cover art, with the playing app's icon on its corner.
         this._art = new Art({size: 32, radius: 8});
         this._art.connect('shown', () => this._syncArtBadge());
-        this._artBadgeIcon = new St.Icon({icon_size: 12});
+        this._artBadgeIcon = new St.Icon({icon_size: iconSize(12)});
         this._artBadge = new St.Bin({
             style_class: 'isle-app-badge',
             child: this._artBadgeIcon,
@@ -125,12 +125,12 @@ export const PeekView = GObject.registerClass({
         this._artBox.add_child(this._art);
         this._artBox.add_child(this._artBadge);
         // A level as a ring around a lit badge, like the other alerts' badges.
-        this._ringIcon = new St.Icon({icon_size: 12});
+        this._ringIcon = new St.Icon({icon_size: iconSize(12)});
         this._ringBadge = new St.Bin({style_class: 'isle-peek-ring-badge', child: this._ringIcon});
         this._ring = new Ring({size: 32, lineWidth: 3, child: this._ringBadge});
         this._volume = new VolumeGlyph();
         // The assistant, for what it or an AI agent asks or has done.
-        this._bot = new BotIcon(BOT_SIZE);
+        this._bot = new BotIcon(BOT_SIZE, {}, {room: true});
         // The badge, with a × on its corner under the pointer; a fixed-size box, so the × moves nothing.
         this._close = cornerClose(() => this.emit('close-requested'));
         this._lead = new St.Widget({layout_manager: new Clutter.BinLayout(), y_align: Clutter.ActorAlign.CENTER});
@@ -168,7 +168,7 @@ export const PeekView = GObject.registerClass({
         onUiScale(this._actions, scale => (wrap.spacing = ACTIONS_SPACING * scale));
         texts.add_child(this._actions);
         this._answered = new St.BoxLayout({style_class: 'isle-peek-answered', visible: false});
-        this._answeredIcon = new St.Icon({icon_size: 12, y_align: Clutter.ActorAlign.CENTER});
+        this._answeredIcon = new St.Icon({icon_size: iconSize(12), y_align: Clutter.ActorAlign.CENTER});
         this._answeredText = new St.Label({style_class: 'isle-peek-answered-text', y_align: Clutter.ActorAlign.CENTER});
         this._answered.add_child(this._answeredIcon);
         this._answered.add_child(this._answeredText);
@@ -219,10 +219,12 @@ export const PeekView = GObject.registerClass({
             this._forget();
         // Its button stays under its words while it updates in place, the same button under the pointer.
         under = Boolean(alert.action) && (under || alert.key === this._underKey);
-        const rgb = Theme.semantic(TONE_COLORS[alert.tone] ?? TONE_COLORS.neutral);
+        const rgb = Theme.toneColor(alert.tone, TONE_COLORS);
         const color = css(rgb);
         const gicon = alert.gicon ? ownIcon(alert.gicon) : icon(alert.icon ?? 'dialog-information-symbolic');
         const hasRing = alert.ring !== undefined && alert.ring !== null;
+        // Grey behind a neutral alert's icon, and behind a mark in its own colours (`plainBadge`), which reads there.
+        const greyBadge = (alert.tone ?? 'neutral') === 'neutral' || Boolean(alert.plainBadge);
 
         const action = under ? null : alert.action;
         // Moved under, it keeps its colour (a Join stays blue).
@@ -254,9 +256,9 @@ export const PeekView = GObject.registerClass({
         } else if (hasRing) {
             this._ring.color = rgb;
             this._ringIcon.gicon = gicon;
-            this._ringIcon.icon_size = alert.ringIconSize ?? 12;
+            this._ringIcon.icon_size = iconSize(alert.ringIconSize ?? 12);
             this._ringIcon.style = `color: ${color};`;
-            this._ringBadge.style = badgeStyle(rgb, (alert.tone ?? 'neutral') === 'neutral');
+            this._ringBadge.style = badgeStyle(rgb, greyBadge);
             this._setChild(this._badge, this._ring);
             this._badge.style_class = '';
             // Sweep only when the alert is new, not when it updates in place.
@@ -276,13 +278,13 @@ export const PeekView = GObject.registerClass({
             // An app's own colour icon stands alone; a symbolic one gets a badge.
             const appIcon = alert.appIcon && !isSymbolic(gicon);
             this._icon.gicon = gicon;
-            this._icon.icon_size = appIcon ? 28 : 16;
+            this._icon.icon_size = iconSize(appIcon ? 28 : 16);
             this._icon.style = appIcon ? null : `color: ${color};`;
             this._setChild(this._badge, this._icon);
             this._badge.style_class = appIcon ? '' : 'isle-peek-icon';
         }
         this._badge.style = this._badge.style_class
-            ? badgeStyle(rgb, (alert.tone ?? 'neutral') === 'neutral')
+            ? badgeStyle(rgb, greyBadge)
             : null;
         if (!hasRing)
             this._ringKey = null;

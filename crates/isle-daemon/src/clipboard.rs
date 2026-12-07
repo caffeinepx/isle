@@ -24,11 +24,18 @@ use crate::store::{Store, create_private_dir, data_dir, write_private};
 
 /// Largest image accepted, in bytes of PNG.
 const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+/// Largest image accepted, in pixels: decoding is what costs, and a small PNG can say it is huge.
+const MAX_IMAGE_PIXELS: u64 = 40_000_000;
+/// Most files one copy may hold.
+const MAX_FILES: usize = 1000;
+/// File names a files item's preview lists at most: the card shows a few; Search still looks through them all.
+const PREVIEW_NAMES: usize = 50;
 
-/// Thumbnails are the card's picture (136 CSS px wide, about 105 tall) at twice its pixels,
-/// sharp at 1× and 2×; CARD_PICTURE in clipRules.js says how the card shows them.
-const THUMB_WIDTH: u32 = 272;
-const THUMB_HEIGHT: u32 = 216;
+/// Thumbnails are a card's picture at twice its pixels, sharp at 1× and 2×: Standard's card (136 CSS px wide,
+/// about 105 tall) and, with Settings → Size on Large, its taller card (166×162). CARD_PICTURE and LARGE_PICTURE in
+/// clipRules.js say how the cards show them.
+const CARD_THUMB: (u32, u32) = (272, 216);
+const LARGE_THUMB: (u32, u32) = (332, 324);
 
 /// Thumbnails older versions made are made again this long after isled starts, off login's way.
 const REMAKE_AFTER: Duration = Duration::from_secs(15);
@@ -38,8 +45,19 @@ pub struct ClipboardService {
     history: ClipboardHistory,
     store: Store<ClipboardHistory>,
     clips: ClipFiles,
-    /// Images still without this version's thumbnail, and whether an older one stands in.
-    stale: HashMap<String, bool>,
+    /// Images still without this version's thumbnails, and what stands in for them meanwhile.
+    stale: HashMap<String, StandIn>,
+}
+
+/// What a card shows of an image whose thumbnails are still to be made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StandIn {
+    /// Its card's thumbnail, as this version makes it: only Large's is missing (older versions made none), and
+    /// Large's card shows the card's meanwhile.
+    Card,
+    /// The thumbnail versions up to 1.5.1 made.
+    Old,
+    Nothing,
 }
 
 impl ClipboardService {
@@ -112,18 +130,26 @@ impl ClipboardService {
                     } => Some((hash, *width, *height)),
                     _ => None,
                 };
+                let stale = image.and_then(|(hash, ..)| self.stale.get(hash.as_str()));
+                // The sizes of this version's thumbnails only: an older one's are not known.
                 let thumb_size = image
-                    .filter(|(hash, ..)| !self.stale.contains_key(hash.as_str()))
-                    .map(|(_, width, height)| ThumbPlan::new(width, height).size());
+                    .filter(|_| matches!(stale, None | Some(StandIn::Card)))
+                    .map(|(_, width, height)| ThumbPlan::new(width, height, CARD_THUMB).size);
+                let large = image.filter(|_| stale.is_none());
+                let large_size =
+                    large.map(|(_, width, height)| ThumbPlan::new(width, height, LARGE_THUMB).size);
                 ItemView {
                     id: item.id,
                     kind: item.clip.kind(),
-                    preview: item.clip.preview(),
+                    preview: preview_of(&item.clip),
                     uris: item.clip.uris(),
                     image: image.map(|(hash, ..)| path_string(&self.clips.image(hash))),
                     thumb: image.and_then(|(hash, ..)| self.thumb_path(hash)),
                     thumb_width: thumb_size.map(|(width, _)| width),
                     thumb_height: thumb_size.map(|(_, height)| height),
+                    large_thumb: large.map(|(hash, ..)| path_string(&self.clips.large_thumb(hash))),
+                    large_thumb_width: large_size.map(|(width, _)| width),
+                    large_thumb_height: large_size.map(|(_, height)| height),
                     width: image.map(|(_, width, _)| width),
                     height: image.map(|(.., height)| height),
                     app_id: &item.app_id,
@@ -134,12 +160,12 @@ impl ClipboardService {
             .collect()
     }
 
-    /// The thumbnail to show: this version's, an older one until that is made, or none.
+    /// The card's thumbnail to show: this version's, an older one until that is made, or none.
     fn thumb_path(&self, hash: &str) -> Option<String> {
         match self.stale.get(hash) {
-            None => Some(path_string(&self.clips.thumb(hash))),
-            Some(true) => Some(path_string(&self.clips.old_thumb(hash))),
-            Some(false) => None,
+            None | Some(StandIn::Card) => Some(path_string(&self.clips.thumb(hash))),
+            Some(StandIn::Old) => Some(path_string(&self.clips.old_thumb(hash))),
+            Some(StandIn::Nothing) => None,
         }
     }
 }
@@ -200,6 +226,9 @@ struct ItemView<'a> {
     thumb: Option<String>,
     thumb_width: Option<u32>,
     thumb_height: Option<u32>,
+    large_thumb: Option<String>,
+    large_thumb_width: Option<u32>,
+    large_thumb_height: Option<u32>,
     width: Option<u32>,
     height: Option<u32>,
     app_id: &'a str,
@@ -208,6 +237,19 @@ struct ItemView<'a> {
 }
 
 /// The error for an id that is not in the history.
+/// What a card shows of `clip`: its preview, a files item's names cut to `PREVIEW_NAMES`.
+fn preview_of(clip: &Clip) -> String {
+    let preview = clip.preview();
+    if !matches!(clip, Clip::Files { .. }) {
+        return preview;
+    }
+    preview
+        .lines()
+        .take(PREVIEW_NAMES)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn not_found(id: u64) -> fdo::Error {
     fdo::Error::InvalidArgs(format!("no clipboard item with id {id}"))
 }
@@ -282,6 +324,11 @@ impl ClipboardService {
         app_id: &str,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<u64> {
+        if uris.len() > MAX_FILES {
+            return Err(fdo::Error::LimitsExceeded(format!(
+                "the clipboard history keeps a copy of at most {MAX_FILES} files"
+            )));
+        }
         let clip = Clip::from_uris(uris).map_err(invalid)?;
         let added = self.history.add(clip, app_id, now_ms());
         self.added(added, &emitter).await
@@ -401,8 +448,8 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
         .map_err(|err| fdo::Error::Failed(format!("clipboard work failed: {err}")))
 }
 
-/// The directory of stored images: `<hash>.png`, the image as copied, and
-/// `<hash>.card.png`, its thumbnail (`<hash>.thumb.png` up to 1.5.1).
+/// The directory of stored images: `<hash>.png`, the image as copied, `<hash>.card.png`, its
+/// thumbnail (`<hash>.thumb.png` up to 1.5.1), and `<hash>.large.png`, Large's.
 #[derive(Clone)]
 struct ClipFiles {
     dir: PathBuf,
@@ -419,52 +466,84 @@ impl ClipFiles {
         self.dir.join(format!("{hash}.card.png"))
     }
 
+    /// Its thumbnail for Large's taller card.
+    fn large_thumb(&self, hash: &str) -> PathBuf {
+        self.dir.join(format!("{hash}.large.png"))
+    }
+
     /// The thumbnail older versions made: fit within 320×200, blurry on the card.
     fn old_thumb(&self, hash: &str) -> PathBuf {
         self.dir.join(format!("{hash}.thumb.png"))
     }
 
-    /// Both files are there.
+    /// The image and both thumbnails are there.
     fn has(&self, hash: &str) -> bool {
-        self.image(hash).is_file() && self.thumb(hash).is_file()
+        self.image(hash).is_file() && self.thumb(hash).is_file() && self.large_thumb(hash).is_file()
     }
 
-    /// Of `hashes`, those without this version's thumbnail, and whether an older one is there.
-    fn stale<'a>(&self, hashes: impl Iterator<Item = &'a str>) -> HashMap<String, bool> {
+    /// Of `hashes`, those without this version's thumbnails, and what stands in for them.
+    fn stale<'a>(&self, hashes: impl Iterator<Item = &'a str>) -> HashMap<String, StandIn> {
         hashes
-            .filter(|hash| !self.thumb(hash).is_file())
-            .map(|hash| (hash.to_owned(), self.old_thumb(hash).is_file()))
+            .filter_map(|hash| {
+                let stand_in = if !self.thumb(hash).is_file() {
+                    if self.old_thumb(hash).is_file() {
+                        StandIn::Old
+                    } else {
+                        StandIn::Nothing
+                    }
+                } else if !self.large_thumb(hash).is_file() {
+                    StandIn::Card
+                } else {
+                    return None;
+                };
+                Some((hash.to_owned(), stand_in))
+            })
             .collect()
     }
 
-    /// Stores a PNG and its thumbnail, returning the image's size. Blocks; the decoder's
+    /// Stores a PNG and its thumbnails, returning the image's size. Blocks; the decoder's
     /// default limits cap how much memory a hostile image can claim.
     fn store(&self, hash: &str, png: &[u8]) -> fdo::Result<(u32, u32)> {
-        let image = image::load_from_memory_with_format(png, ImageFormat::Png)
-            .map_err(|err| fdo::Error::InvalidArgs(format!("not a readable PNG image: {err}")))?;
+        let unreadable = |err| fdo::Error::InvalidArgs(format!("not a readable PNG image: {err}"));
+        let (width, height) =
+            image::ImageReader::with_format(std::io::Cursor::new(png), ImageFormat::Png)
+                .into_dimensions()
+                .map_err(unreadable)?;
+        if u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS {
+            return Err(fdo::Error::InvalidArgs(format!(
+                "a {width}×{height} image is too large for the clipboard history"
+            )));
+        }
+        let image =
+            image::load_from_memory_with_format(png, ImageFormat::Png).map_err(unreadable)?;
         create_private_dir(&self.dir).map_err(store_error)?;
         write_replacing(&self.image(hash), png).map_err(store_error)?;
-        self.write_thumb(hash, &image, png)?;
+        self.write_thumbs(hash, &image, png)?;
         Ok((image.width(), image.height()))
     }
 
-    /// Makes the thumbnail again from the stored image. Blocks, as `store` does.
+    /// Makes the thumbnails again from the stored image. Blocks, as `store` does.
     fn remake_thumb(&self, hash: &str) -> fdo::Result<()> {
         let png = fs::read(self.image(hash)).map_err(store_error)?;
         let image = image::load_from_memory_with_format(&png, ImageFormat::Png)
             .map_err(|err| fdo::Error::Failed(format!("not a readable PNG image: {err}")))?;
-        self.write_thumb(hash, &image, &png)
+        self.write_thumbs(hash, &image, &png)
     }
 
-    /// Writes the thumbnail `ThumbPlan` makes of `image`, whose PNG is `png`.
-    fn write_thumb(&self, hash: &str, image: &DynamicImage, png: &[u8]) -> fdo::Result<()> {
+    /// Writes the thumbnails `ThumbPlan` makes of `image`, whose PNG is `png`: the card's, then Large's.
+    fn write_thumbs(&self, hash: &str, image: &DynamicImage, png: &[u8]) -> fdo::Result<()> {
         let (width, height) = (image.width(), image.height());
-        let plan = ThumbPlan::new(width, height);
-        let size = plan.size();
-        if size == (width, height) {
-            // The whole image as it is: scaling it up would only blur it.
-            write_replacing(&self.thumb(hash), png).map_err(store_error)?;
-        } else {
+        for (path, thumb_size) in [
+            (self.thumb(hash), CARD_THUMB),
+            (self.large_thumb(hash), LARGE_THUMB),
+        ] {
+            let plan = ThumbPlan::new(width, height, thumb_size);
+            let size = plan.size;
+            if size == (width, height) {
+                // The whole image as it is: scaling it up would only blur it.
+                write_replacing(&path, png).map_err(store_error)?;
+                continue;
+            }
             let mut thumb = image.crop_imm(plan.x, plan.y, plan.width, plan.height);
             if (plan.width, plan.height) != size {
                 thumb = thumb.thumbnail_exact(size.0, size.1);
@@ -473,7 +552,7 @@ impl ClipFiles {
             thumb
                 .write_to(&mut bytes, ImageFormat::Png)
                 .map_err(|err| fdo::Error::Failed(format!("could not make a thumbnail: {err}")))?;
-            write_replacing(&self.thumb(hash), bytes.get_ref()).map_err(store_error)?;
+            write_replacing(&path, bytes.get_ref()).map_err(store_error)?;
         }
         self.link_old_thumb(hash);
         Ok(())
@@ -492,7 +571,12 @@ impl ClipFiles {
     /// Deletes the files of images no item refers to any more.
     fn remove(&self, hashes: &[String]) {
         for hash in hashes {
-            for path in [self.image(hash), self.thumb(hash), self.old_thumb(hash)] {
+            for path in [
+                self.image(hash),
+                self.thumb(hash),
+                self.large_thumb(hash),
+                self.old_thumb(hash),
+            ] {
                 remove_file(&path);
             }
         }
@@ -521,6 +605,7 @@ impl ClipFiles {
             }
             let hash = name.and_then(|name| {
                 name.strip_suffix(".card.png")
+                    .or_else(|| name.strip_suffix(".large.png"))
                     .or_else(|| name.strip_suffix(".png"))
             });
             if !hash.is_some_and(|hash| referenced.contains(hash)) {
@@ -530,48 +615,41 @@ impl ClipFiles {
     }
 }
 
-/// What of an image becomes its thumbnail: its middle cut to the card's shape and scaled down to
-/// `THUMB_WIDTH`×`THUMB_HEIGHT`, or, for an image too small or thin to fill that, its middle at its
-/// own pixels, for the island to show sharp rather than blown up.
+/// What of an image becomes a thumbnail of `thumb` pixels (`CARD_THUMB` or `LARGE_THUMB`): its middle cut to
+/// that shape and scaled down to it, or, for an image too small or thin to fill it, its middle at its own
+/// pixels, for the island to show sharp rather than blown up.
 #[derive(Debug, PartialEq, Eq)]
 struct ThumbPlan {
     x: u32,
     y: u32,
     width: u32,
     height: u32,
-    /// Whether the cut is scaled to the full thumbnail size.
-    scaled: bool,
+    /// The thumbnail's size in pixels: `thumb`, or the cut's own.
+    size: (u32, u32),
 }
 
 impl ThumbPlan {
-    fn new(width: u32, height: u32) -> Self {
-        let (cut_width, cut_height, scaled) = if width >= THUMB_WIDTH && height >= THUMB_HEIGHT {
+    fn new(width: u32, height: u32, thumb: (u32, u32)) -> Self {
+        let (thumb_width, thumb_height) = thumb;
+        let (cut_width, cut_height, size) = if width >= thumb_width && height >= thumb_height {
             // Wider than the card: all its height; else all its width.
             let (w, h) = (u64::from(width), u64::from(height));
-            let (tw, th) = (u64::from(THUMB_WIDTH), u64::from(THUMB_HEIGHT));
+            let (tw, th) = (u64::from(thumb_width), u64::from(thumb_height));
             if w * th > h * tw {
-                (((h * tw + th / 2) / th).min(w) as u32, height, true)
+                (((h * tw + th / 2) / th).min(w) as u32, height, thumb)
             } else {
-                (width, ((w * th + tw / 2) / tw).min(h) as u32, true)
+                (width, ((w * th + tw / 2) / tw).min(h) as u32, thumb)
             }
         } else {
-            (width.min(THUMB_WIDTH), height.min(THUMB_HEIGHT), false)
+            let cut = (width.min(thumb_width), height.min(thumb_height));
+            (cut.0, cut.1, cut)
         };
         Self {
             x: (width - cut_width) / 2,
             y: (height - cut_height) / 2,
             width: cut_width,
             height: cut_height,
-            scaled,
-        }
-    }
-
-    /// The thumbnail's size in pixels.
-    fn size(&self) -> (u32, u32) {
-        if self.scaled {
-            (THUMB_WIDTH, THUMB_HEIGHT)
-        } else {
-            (self.width, self.height)
+            size,
         }
     }
 }
@@ -615,10 +693,15 @@ mod tests {
 
     use super::*;
 
-    /// The cut (x, y, width, height) and the thumbnail's size.
+    /// The cut (x, y, width, height) and the card's thumbnail's size.
     fn plan(width: u32, height: u32) -> (u32, u32, u32, u32, (u32, u32)) {
-        let plan = ThumbPlan::new(width, height);
-        (plan.x, plan.y, plan.width, plan.height, plan.size())
+        plan_for(width, height, CARD_THUMB)
+    }
+
+    /// The same for a thumbnail of `thumb` pixels.
+    fn plan_for(width: u32, height: u32, thumb: (u32, u32)) -> (u32, u32, u32, u32, (u32, u32)) {
+        let plan = ThumbPlan::new(width, height, thumb);
+        (plan.x, plan.y, plan.width, plan.height, plan.size)
     }
 
     #[test]
@@ -653,6 +736,27 @@ mod tests {
         assert_eq!(plan(32, 32), (0, 0, 32, 32, (32, 32)));
     }
 
+    #[test]
+    fn large_cuts_its_own_squarer_shape() {
+        // 332:324 at full height, from the middle: more of the screenshot's height than the card's 272:216 keeps.
+        assert_eq!(
+            plan_for(1920, 1080, LARGE_THUMB),
+            (406, 0, 1107, 1080, (332, 324))
+        );
+        assert_eq!(
+            plan_for(600, 3000, LARGE_THUMB),
+            (0, 1207, 600, 586, (332, 324))
+        );
+        // Too short for either card: at its own pixels, each as wide as its card allows.
+        assert_eq!(plan(300, 80), (14, 0, 272, 80, (272, 80)));
+        assert_eq!(plan_for(300, 80, LARGE_THUMB), (0, 0, 300, 80, (300, 80)));
+        // Fills the card's thumbnail but not Large's: kept at its own pixels there, never blown up.
+        assert_eq!(
+            plan_for(300, 250, LARGE_THUMB),
+            (0, 0, 300, 250, (300, 250))
+        );
+    }
+
     /// A fresh, empty directory for one test.
     fn scratch(name: &str) -> ClipFiles {
         let dir = std::env::temp_dir().join(format!("isle-clips-{}-{name}", std::process::id()));
@@ -668,6 +772,42 @@ mod tests {
         bytes.into_inner()
     }
 
+    /// A small PNG whose header says it is `width`×`height`, as a decompression bomb's would.
+    fn png_claiming(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = png(4, 4);
+        bytes[16..20].copy_from_slice(&width.to_be_bytes());
+        bytes[20..24].copy_from_slice(&height.to_be_bytes());
+        let crc = bytes[12..29].iter().fold(!0u32, |crc, &byte| {
+            (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+                if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                }
+            })
+        });
+        bytes[29..33].copy_from_slice(&(!crc).to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn a_huge_image_is_refused_before_it_is_decoded() {
+        let clips = scratch("huge");
+        let err = clips.store("bomb", &png_claiming(8000, 6000)).unwrap_err();
+        assert!(err.to_string().contains("8000×6000"), "{err}");
+        assert!(!clips.has("bomb"));
+    }
+
+    #[test]
+    fn a_files_preview_lists_a_bounded_number_of_names() {
+        let uris: Vec<String> = (0..PREVIEW_NAMES + 30)
+            .map(|n| format!("file:///tmp/f{n}"))
+            .collect();
+        let clip = Clip::from_uris(uris).unwrap();
+        assert_eq!(preview_of(&clip).lines().count(), PREVIEW_NAMES);
+        assert_eq!(preview_of(&Clip::from_text("hello").unwrap()), "hello");
+    }
+
     fn size_of(path: &Path) -> (u32, u32) {
         let image = image::open(path).unwrap();
         (image.width(), image.height())
@@ -678,12 +818,15 @@ mod tests {
         let clips = scratch("store");
         assert_eq!(clips.store("wide", &png(1913, 56)).unwrap(), (1913, 56));
         assert_eq!(size_of(&clips.thumb("wide")), (272, 56));
+        assert_eq!(size_of(&clips.large_thumb("wide")), (332, 56));
         clips.store("shot", &png(1280, 800)).unwrap();
         assert_eq!(size_of(&clips.thumb("shot")), (272, 216));
+        assert_eq!(size_of(&clips.large_thumb("shot")), (332, 324));
         // A small image is its own thumbnail, byte for byte.
         let icon = png(32, 32);
         clips.store("icon", &icon).unwrap();
         assert_eq!(fs::read(clips.thumb("icon")).unwrap(), icon);
+        assert_eq!(fs::read(clips.large_thumb("icon")).unwrap(), icon);
         assert!(clips.has("icon"));
         fs::remove_dir_all(&clips.dir).unwrap();
     }
@@ -705,7 +848,10 @@ mod tests {
         let stale = clips.stale(["old", "bare"].into_iter());
         assert_eq!(
             stale,
-            HashMap::from([("old".into(), true), ("bare".into(), false)])
+            HashMap::from([
+                ("old".into(), StandIn::Old),
+                ("bare".into(), StandIn::Nothing)
+            ])
         );
         assert!(!clips.has("old"));
 
@@ -713,12 +859,122 @@ mod tests {
         clips.remake_thumb("bare").unwrap();
         assert_eq!(size_of(&clips.thumb("old")), (272, 56));
         assert_eq!(size_of(&clips.thumb("bare")), (40, 30));
+        assert_eq!(size_of(&clips.large_thumb("old")), (332, 56));
         assert!(clips.stale(["old", "bare"].into_iter()).is_empty());
         // Made again, the older name is the new thumbnail too, so an older isled keeps the image.
         clips.remove_orphans(&referenced);
         assert_eq!(size_of(&clips.old_thumb("old")), (272, 56));
         assert_eq!(size_of(&clips.old_thumb("bare")), (40, 30));
         assert!(clips.has("old") && clips.has("bare"));
+        fs::remove_dir_all(&clips.dir).unwrap();
+    }
+
+    #[test]
+    fn a_card_thumbnail_without_large_gets_large_and_stays_as_it_was() {
+        let clips = scratch("large");
+        // As 1.5.2 to 1.8.1 left them: the image, its card's thumbnail and the older name linked to it.
+        clips.store("shot", &png(1920, 1080)).unwrap();
+        fs::remove_file(clips.large_thumb("shot")).unwrap();
+        let card = fs::read(clips.thumb("shot")).unwrap();
+        assert!(!clips.has("shot"));
+        assert_eq!(
+            clips.stale(["shot"].into_iter()),
+            HashMap::from([("shot".into(), StandIn::Card)])
+        );
+
+        clips.remake_thumb("shot").unwrap();
+        assert!(clips.has("shot"));
+        assert!(clips.stale(["shot"].into_iter()).is_empty());
+        assert_eq!(size_of(&clips.large_thumb("shot")), (332, 324));
+        // Standard's card shows the very same picture.
+        assert_eq!(fs::read(clips.thumb("shot")).unwrap(), card);
+        assert_eq!(fs::read(clips.old_thumb("shot")).unwrap(), card);
+        fs::remove_dir_all(&clips.dir).unwrap();
+    }
+
+    #[test]
+    fn the_list_gives_each_card_the_thumbnail_there_is() {
+        let clips = scratch("view");
+        let mut history = ClipboardHistory::default();
+        let clip = Clip::Image {
+            hash: "shot".into(),
+            width: 1920,
+            height: 1080,
+        };
+        history.add(clip, "", 1);
+        let mut service = ClipboardService {
+            history,
+            store: Store::at(clips.dir.join("clipboard.json")),
+            clips: clips.clone(),
+            stale: HashMap::new(),
+        };
+        let path = |path: PathBuf| serde_json::Value::from(path_string(&path));
+        let item = |service: &ClipboardService| {
+            let item = serde_json::to_value(&service.view()[0]).unwrap();
+            let field = |name: &str| item[name].clone();
+            [
+                "thumb",
+                "thumb_width",
+                "thumb_height",
+                "large_thumb",
+                "large_thumb_width",
+                "large_thumb_height",
+            ]
+            .map(field)
+        };
+        let null = serde_json::Value::Null;
+
+        assert_eq!(
+            item(&service),
+            [
+                path(clips.thumb("shot")),
+                272.into(),
+                216.into(),
+                path(clips.large_thumb("shot")),
+                332.into(),
+                324.into()
+            ]
+        );
+        // Large's still to make: the card's thumbnail meanwhile, for Large's card too.
+        service.stale.insert("shot".into(), StandIn::Card);
+        assert_eq!(
+            item(&service),
+            [
+                path(clips.thumb("shot")),
+                272.into(),
+                216.into(),
+                null.clone(),
+                null.clone(),
+                null.clone()
+            ]
+        );
+        // An older version's, of no size this version knows.
+        service.stale.insert("shot".into(), StandIn::Old);
+        assert_eq!(
+            item(&service),
+            [
+                path(clips.old_thumb("shot")),
+                null.clone(),
+                null.clone(),
+                null.clone(),
+                null.clone(),
+                null.clone()
+            ]
+        );
+        service.stale.insert("shot".into(), StandIn::Nothing);
+        assert_eq!(item(&service), [(); 6].map(|()| null.clone()));
+        fs::remove_dir_all(&clips.dir).unwrap();
+    }
+
+    #[test]
+    fn large_thumbnails_go_with_their_image() {
+        let clips = scratch("orphans");
+        clips.store("kept", &png(400, 300)).unwrap();
+        clips.store("gone", &png(400, 300)).unwrap();
+        clips.remove_orphans(&["kept"].into());
+        assert!(clips.has("kept"));
+        assert!(!clips.large_thumb("gone").exists() && !clips.image("gone").exists());
+        assert_eq!(fs::read_dir(&clips.dir).unwrap().count(), 4);
         fs::remove_dir_all(&clips.dir).unwrap();
     }
 

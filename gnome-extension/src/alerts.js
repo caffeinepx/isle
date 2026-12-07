@@ -7,6 +7,7 @@ import GLib from 'gi://GLib';
 
 import * as Format from './format.js';
 import * as Playback from './playback.js';
+import {shownText} from './notificationRules.js';
 import {notificationIcon, plainBody} from './notifications.js';
 import * as Theme from './theme.js';
 import {LOW_BATTERY, deviceIcon} from './widgets.js';
@@ -14,7 +15,8 @@ import {LOW_BATTERY, deviceIcon} from './widgets.js';
 const OSD_DURATION = 1500;
 const STATUS_DURATION = 2600;
 const REMINDER_DURATION = 8000;
-/** As long as GNOME's own banner; a passing one (a screenshot taken) less. The pointer on it holds it. */
+/** As long as GNOME's own banner: Isle's own news, and an app's notification by default (Settings → Alerts → Show
+ * for, `notification-seconds`); a passing one (a screenshot taken) less. The pointer on it holds it. */
 const NOTIFICATION_DURATION = 4000;
 const TRANSIENT_NOTIFICATION_DURATION = 2500;
 /** Buttons that turn something down, never shown as the one to press. */
@@ -278,19 +280,20 @@ function bannersOn(item) {
     return item.source?.policy?.showBanners ?? true;
 }
 
-/** A GNOME notification, in place of GNOME's own banner; `onShown` once on screen, `onSeen` once someone is there to
- * see it, `onWithdrawn(key)` once its app takes it back. While the screen is `shared`, only who it is from shows. */
-export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, shared = false) {
+/** A GNOME notification, in place of GNOME's own banner, for `seconds` unless critical or passing; `onShown` once on
+ * screen, `onSeen` once someone is there to see it, `onWithdrawn(key)` once its app takes it back. While the screen
+ * is `shared`, only who it is from shows. */
+export function notification(item, urgent, seconds, {onShown, onSeen, onWithdrawn}, shared = false) {
     if (!numbers.has(item))
         numbers.set(item, ++lastNumber);
     const key = `notification:${numbers.get(item)}`;
     // The app or GNOME may withdraw the notification while it is shown;
     // clicking the alert afterwards must not touch the destroyed object.
     watchWithdrawal(item, () => onWithdrawn(key));
-    const body = shared ? '' : plainBody(item).replace(/\s+/g, ' ').trim();
+    const body = shared ? '' : shownText(plainBody(item).replace(/\s+/g, ' ').trim());
     // On one line, as the body.
-    const title = (shared ? item.source?.title || 'New notification' : item.title || item.source?.title || '')
-        .replace(/\s+/g, ' ').trim();
+    const title = shownText((shared ? item.source?.title || 'New notification' : item.title || item.source?.title || '')
+        .replace(/\s+/g, ' ').trim());
     const buttons = shared ? [] : (item.actions ?? []).slice(0, MAX_NOTIFICATION_BUTTONS);
     // The last, as GNOME's banner has it, unless it turns something down ("Decline"): then the last that doesn't.
     const turnsDown = button => DECLINING.test(button.label ?? '');
@@ -334,7 +337,7 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
         // A critical one stands out in red.
         tone: urgent ? 'bad' : 'neutral',
         priority: urgent ? 'instant' : undefined,
-        duration: urgent ? CRITICAL_DURATION : item.isTransient ? TRANSIENT_NOTIFICATION_DURATION : NOTIFICATION_DURATION,
+        duration: urgent ? CRITICAL_DURATION : item.isTransient ? TRANSIENT_NOTIFICATION_DURATION : seconds * 1000,
         page: 'notifications',
         onActivate: () => {
             if (!withdrawn.has(item))
@@ -347,7 +350,7 @@ export function notification(item, urgent, {onShown, onSeen, onWithdrawn}, share
             // Do Not Disturb turned on while it waited: it stays unread in the list, never popping up.
             if (withdrawn.has(item) || (!alert.shown && (item.acknowledged || (!urgent && !bannersOn(item)))))
                 return null;
-            const redone = notification(item, urgent, {onShown, onSeen, onWithdrawn}, sharedNow);
+            const redone = notification(item, urgent, seconds, {onShown, onSeen, onWithdrawn}, sharedNow);
             const labels = a => [a.action, ...a.actions ?? []].map(button => button?.label).join();
             if (redone.title === alert.title && redone.subtitle === alert.subtitle &&
                 labels(redone) === labels(alert) && redone.gicon === alert.gicon)
@@ -368,23 +371,32 @@ function limitName(window) {
     return model ? `${kind} ${model} limit` : `${kind} limit`;
 }
 
+/** The AI marks drawn in their own colour (Claude's orange, Antigravity's): their badge stays grey, where the colour
+ * reads; a white mark (OpenAI's, Grok's) stands on a badge of its AI's colour. */
+const COLOURED_MARKS = ['isle-claude', 'isle-agy'];
+
 /** An AI plan limit nears its end: the provider's logo in a ring of the share, "86%" beside it. */
 export function usage(provider, window, percent, resetsAt, critical) {
     const at = GLib.DateTime.new_from_unix_local(Math.floor(resetsAt / 1000));
     // Within the next 20 hours (later today or tomorrow morning), the time alone; later, with the day.
     const when = resetsAt - Date.now() < 20 * 3600e3 ? Format.timeOfDay(at) : `${at.format('%a')} ${Format.timeOfDay(at)}`;
     const name = provider.toLowerCase();
+    // Antigravity first: its "Claude and GPT" pool names other AIs.
+    const mark = name.includes('antigravity') ? 'isle-agy'
+        : name.includes('claude') ? 'isle-claude'
+        : name.includes('grok') ? 'isle-grok'
+        : name.includes('gpt') || name.includes('codex') ? 'isle-openai' : 'isle-gauge';
     return {
         key: `usage:${provider}:${window}`,
-        icon: name.includes('claude') ? 'isle-claude'
-            : name.includes('grok') ? 'isle-grok'
-            : name.includes('gpt') || name.includes('codex') ? 'isle-openai' : 'isle-gauge',
+        icon: mark,
+        plainBadge: COLOURED_MARKS.includes(mark),
         ring: Math.min(1, percent / 100),
         title: provider,
         subtitle: resetsAt > 0 ? `${limitName(window)} · resets ${when}` : limitName(window),
         value: percentText(percent),
         // In the plan's own colour, as on the Usage page; red once nearly used up.
         tone: Math.round(percent) >= critical ? 'bad'
+            : name.includes('antigravity') ? 'agy'
             : name.includes('claude') ? 'claude'
             : name.includes('grok') ? 'grok'
             : name.includes('gpt') || name.includes('codex') ? 'codex' : 'neutral',
@@ -478,6 +490,7 @@ export function agent(event, show) {
         // One per session: a newer word from the same one replaces it.
         key: `agent:${event.provider}:${event.session || event.project}`,
         icon: agentIcon(event.provider),
+        plainBadge: COLOURED_MARKS.includes(agentIcon(event.provider)),
         motion: waiting ? 'ring' : 'bounce',
         title,
         subtitle: [event.project, detail].filter(Boolean).join(' · '),
@@ -709,6 +722,7 @@ export function agentRefused(provider, reason) {
     return {
         key: `agent-refused:${provider}`,
         icon: agentIcon(provider),
+        plainBadge: COLOURED_MARKS.includes(agentIcon(provider)),
         motion: 'shake',
         title: `Couldn’t turn on ${name} alerts`,
         subtitle: reason,
@@ -745,8 +759,9 @@ export function serviceDown(restart) {
     };
 }
 
-/** Several notifications (a Set) that came while the island could not show them, summed up. */
-export function notificationsSummary(items) {
+/** Several notifications (a Set) that came while the island could not show them, summed up, for as many `seconds`
+ * as one of them. */
+export function notificationsSummary(items, seconds) {
     const count = items.size;
     const alert = {
         key: 'notifications-summary',
@@ -756,14 +771,14 @@ export function notificationsSummary(items) {
         title: count === 1 ? '1 new notification' : `${count} new notifications`,
         subtitle: count === 1 ? 'Open the island to read it' : 'Open the island to read them',
         tone: 'neutral',
-        duration: NOTIFICATION_DURATION,
+        duration: seconds * 1000,
         page: 'notifications',
         // One sound for them all (the newest's), as they stay unread; never shown, none plays.
         onShown: () => [...items].filter(unseen).at(-1)?.playSound?.(),
         // Those read or withdrawn meanwhile no longer count.
         fresh: () => {
             const left = new Set([...items].filter(item => unseen(item) && bannersOn(item)));
-            return left.size === count ? alert : left.size ? notificationsSummary(left) : null;
+            return left.size === count ? alert : left.size ? notificationsSummary(left, seconds) : null;
         },
     };
     return alert;
