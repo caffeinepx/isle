@@ -849,10 +849,7 @@ fn is_xai_origin(origin: &str) -> bool {
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    host == "x.ai"
-        || host.ends_with(".x.ai")
-        || host == "grok.com"
-        || host.ends_with(".grok.com")
+    host == "x.ai" || host.ends_with(".x.ai") || host == "grok.com" || host.ends_with(".grok.com")
 }
 
 /// The newest xAI sign-in in Grok's `auth.json` (several accounts: the one that lasts longest; grok.rs).
@@ -2126,10 +2123,13 @@ mod tests {
             (sign_in.token.as_str(), sign_in.user_id.as_str()),
             ("new", "b")
         );
-        assert!(grok_sign_in(&json!({
-            "cursor::session": {"key": "cursor-tok", "user_id": "grok|user_1",
-                "oidc_issuer": "https://cursor.com", "expires_at": "2028-01-01T00:00:00Z"}
-        })).is_none());
+        assert!(
+            grok_sign_in(&json!({
+                "cursor::session": {"key": "cursor-tok", "user_id": "grok|user_1",
+                    "oidc_issuer": "https://cursor.com", "expires_at": "2028-01-01T00:00:00Z"}
+            }))
+            .is_none()
+        );
         assert_eq!(
             grok_plan(
                 &json!({"payload": "{\"settings\":{\"subscription_tier_display\":\"SuperGrok\"}}"})

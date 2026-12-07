@@ -572,10 +572,7 @@ fn is_xai_origin(origin: &str) -> bool {
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    host == "x.ai"
-        || host.ends_with(".x.ai")
-        || host == "grok.com"
-        || host.ends_with(".grok.com")
+    host == "x.ai" || host.ends_with(".x.ai") || host == "grok.com" || host.ends_with(".grok.com")
 }
 
 /// Picks from parsed `auth.json`; non-xAI sessions and entries without a token or user id are skipped.
