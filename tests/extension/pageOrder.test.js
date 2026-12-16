@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The open island's tab order: `node --experimental-default-type=module --test tests/extension/*.test.js`.
-
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
@@ -11,19 +9,25 @@ import {DEFAULT_ORDER, PROVIDER_ORDER, moveAmong, movePage, pageOrder, storedOrd
 test('none set is the order the tabs always had', () => {
     assert.deepEqual(pageOrder([]), DEFAULT_ORDER);
     assert.deepEqual(pageOrder(null), DEFAULT_ORDER);
-    assert.deepEqual(DEFAULT_ORDER, ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather',
+    assert.deepEqual(DEFAULT_ORDER, ['home', 'music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather',
         'apps', 'devices', 'usage', 'system']);
 });
 
 test('a full order is kept as it is', () => {
     const order = ['usage', 'devices', 'apps', 'weather', 'music', 'notifications', 'focus', 'reminders', 'shelf',
-        'calendar', 'system'];
+        'calendar', 'system', 'home'];
     assert.deepEqual(pageOrder(order), order);
 });
 
 test('unknown names and repeats are dropped; the call never moves', () => {
     assert.deepEqual(pageOrder(['calendar', 'call', 'nope', 'calendar', 'music']),
-        ['calendar', 'weather', 'apps', 'devices', 'usage', 'system', 'music', 'notifications', 'focus', 'reminders', 'shelf']);
+        ['home', 'calendar', 'weather', 'apps', 'devices', 'usage', 'system', 'music', 'notifications', 'focus', 'reminders', 'shelf']);
+});
+
+test('Home goes first in an order stored before it was a page', () => {
+    assert.deepEqual(pageOrder(['calendar', 'music', 'notifications', 'focus', 'reminders', 'shelf', 'apps', 'devices',
+        'usage', 'system']), ['home', 'calendar', 'weather', 'music', 'notifications', 'focus', 'reminders', 'shelf', 'apps',
+        'devices', 'usage', 'system']);
 });
 
 test('a page left out goes after the one it follows by default, or first', () => {
@@ -47,7 +51,7 @@ test('moving swaps with the neighbour and stops at the ends', () => {
 test('the default order is stored as none, so it follows Isle', () => {
     assert.deepEqual(storedOrder(DEFAULT_ORDER), []);
     assert.deepEqual(storedOrder(movePage(DEFAULT_ORDER, 'calendar', 1)),
-        ['music', 'notifications', 'focus', 'reminders', 'shelf', 'weather', 'calendar', 'apps', 'devices', 'usage', 'system']);
+        ['home', 'music', 'notifications', 'focus', 'reminders', 'shelf', 'weather', 'calendar', 'apps', 'devices', 'usage', 'system']);
 });
 
 test('the AI plans on the Usage page take the same rules, in their own order', () => {

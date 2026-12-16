@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Reminders, the right half of the Focus page (focus.js), in dark mode: an orange title and
-// count, a ring and a hairline per reminder, and a last row to add one; a ticked one is struck, then goes.
-
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -272,7 +269,7 @@ class TasksPage extends Page {
         }
         this._known = new Set(shown.map(task => task.id));
         this._empty.visible = shown.length === 0;
-        this._empty.text = tasks.length > shown.length ? 'All done' : 'No reminders';
+        this._empty.text = tasks.length > shown.length ? 'All done' : 'No reminders · add one with +';
     }
 
     /** Opens `row` from nothing to its height, fading in, while the rows below make room. */
@@ -389,7 +386,8 @@ class TasksPage extends Page {
         // The text's own width, as laid out (cut short with … when long); measured before restyling.
         // The strike's box, not the title's: the title is off it while being renamed.
         const box = strike.get_parent()?.width ?? 0;
-        const [textWidth] = title.clutter_text.get_layout().get_pixel_size();
+        // Its layout at the display's own scale (a 200% display Mutter scales, St at 1): in stage px.
+        const textWidth = title.clutter_text.get_layout().get_pixel_size()[0] / title.clutter_text.get_resource_scale();
         this._leaving.add(task.id);
         check.add_style_pseudo_class('checked');
         check.accessible_name = 'Not done';
