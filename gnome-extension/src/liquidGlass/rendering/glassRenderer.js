@@ -212,6 +212,7 @@ export class GlassRenderer {
         this.uniforms.set('notch_bar', shape.bar);
         this.uniforms.set('notch_body', shape.body);
         this.uniforms.set('notch_shoulder', shape.shoulder);
+        this.uniforms.set('notch_crown', shape.crown ?? 0);
         this.setCornerRadius(shape.radius);
     }
 
@@ -654,6 +655,7 @@ export class MaterialSettings {
         this._uniforms.set('notch_bar', 0.0);
         this._uniforms.set('notch_body', 0.0);
         this._uniforms.set('notch_shoulder', 0.0);
+        this._uniforms.set('notch_crown', 0.0);
         // One glass per region, for Quick Settings' toggle-button mode.
         this._uniforms.set('multi_region_mode', 0.0);
         this._uniforms.set('region_count', 0.0);

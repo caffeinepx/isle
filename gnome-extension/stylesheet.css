@@ -2064,6 +2064,344 @@
 #isleIsland.isle-translucent .isle-entry,
 #isleIsland.isle-translucent .isle-stepper-entry { caret-color: #3584e4; selection-background-color: #3584e4; }
 
+/* ── Light surface (light GNOME Shell theme: controller.js adds .isle-light) ── */
+
+#isleIsland.isle-light { color: #1c1c1e; }
+
+/* Primary dark ink on elements that hardcode #ffffff in the dark base stylesheet. */
+#isleIsland.isle-light .isle-button,
+#isleIsland.isle-light .isle-button:focus,
+#isleIsland.isle-light .isle-tab,
+#isleIsland.isle-light .isle-tab:hover,
+#isleIsland.isle-light .isle-tab:focus,
+#isleIsland.isle-light .isle-tab:checked,
+#isleIsland.isle-light .isle-pill-small,
+#isleIsland.isle-light .isle-pill:focus,
+#isleIsland.isle-light .isle-pill-small:focus,
+#isleIsland.isle-light .isle-notification-row:focus,
+#isleIsland.isle-light .isle-output-button:focus,
+#isleIsland.isle-light .isle-cal-today,
+#isleIsland.isle-light .isle-cal-today:focus,
+#isleIsland.isle-light .isle-cal-month-title:focus,
+#isleIsland.isle-light .isle-recording-pill:focus,
+#isleIsland.isle-light .isle-start-pill,
+#isleIsland.isle-light .isle-call-control,
+#isleIsland.isle-light .isle-call-control:focus,
+#isleIsland.isle-light .isle-call-preview-button:focus,
+#isleIsland.isle-light .isle-reminder-title,
+#isleIsland.isle-light .isle-cal-day,
+#isleIsland.isle-light .isle-cal-day:focus,
+#isleIsland.isle-light .isle-cal-target-tick,
+#isleIsland.isle-light .isle-segment:hover,
+#isleIsland.isle-light .isle-segment:checked,
+#isleIsland.isle-light .isle-segment:focus,
+#isleIsland.isle-light .isle-shelf-hint.active,
+#isleIsland.isle-light .isle-device-icon,
+#isleIsland.isle-light .isle-device-name,
+#isleIsland.isle-light .isle-device-level,
+#isleIsland.isle-light .isle-slider-wave,
+#isleIsland.isle-light .isle-lyrics-pin:hover,
+#isleIsland.isle-light .isle-lyrics-pin.on,
+#isleIsland.isle-light .isle-mode-toggle.on,
+#isleIsland.isle-light .isle-chat-new:hover,
+#isleIsland.isle-light .isle-voice-action:hover,
+#isleIsland.isle-light .isle-voice-idea:hover,
+#isleIsland.isle-light .isle-header-mic:hover,
+#isleIsland.isle-light .isle-header-settings:hover,
+#isleIsland.isle-light .isle-stepper-button:hover,
+#isleIsland.isle-light .isle-reminder-remove:hover,
+#isleIsland.isle-light .isle-card-ghost,
+#isleIsland.isle-light .isle-copy-button:hover .isle-card-command,
+#isleIsland.isle-light .isle-copy-button:hover .isle-chat-command-text { color: #1c1c1e; }
+
+/* Secondary and muted dark ink. */
+#isleIsland.isle-light .isle-header-mic,
+#isleIsland.isle-light .isle-header-settings,
+#isleIsland.isle-light .isle-player-modes .isle-button,
+#isleIsland.isle-light .isle-lyrics-controls .isle-mode-toggle,
+#isleIsland.isle-light .isle-chat-new,
+#isleIsland.isle-light .isle-voice-action,
+#isleIsland.isle-light .isle-voice-idea,
+#isleIsland.isle-light .isle-task-remove,
+#isleIsland.isle-light .isle-cal-arrow,
+#isleIsland.isle-light .isle-cal-event-time,
+#isleIsland.isle-light .isle-compact-date,
+#isleIsland.isle-light .isle-notification-dismiss,
+#isleIsland.isle-light .isle-usage-plan,
+#isleIsland.isle-light .isle-usage-stamp.warning,
+#isleIsland.isle-light .isle-voice-heard-button:hover .isle-voice-heard,
+#isleIsland.isle-light .isle-lyrics-source:hover,
+#isleIsland.isle-light .isle-lyrics-source:focus { color: rgba(0, 0, 0, 0.72); }
+
+#isleIsland.isle-light .isle-empty-hint,
+#isleIsland.isle-light .isle-peek-subtitle,
+#isleIsland.isle-light .isle-voice-heard,
+#isleIsland.isle-light .isle-voice-text-dim,
+#isleIsland.isle-light .isle-voice-hint,
+#isleIsland.isle-light .isle-voice-step-tick,
+#isleIsland.isle-light .isle-voice-step-text,
+#isleIsland.isle-light .isle-voice-earlier,
+#isleIsland.isle-light .isle-voice-still,
+#isleIsland.isle-light .isle-voice-undo-text,
+#isleIsland.isle-light .isle-card-subtitle,
+#isleIsland.isle-light .isle-card-output,
+#isleIsland.isle-light .isle-card-ghost .isle-card-key,
+#isleIsland.isle-light .isle-card-denied,
+#isleIsland.isle-light .isle-chat-title,
+#isleIsland.isle-light .isle-chat-time,
+#isleIsland.isle-light .isle-track-subtitle,
+#isleIsland.isle-light .isle-time,
+#isleIsland.isle-light .isle-output-detail,
+#isleIsland.isle-light .isle-side-artist,
+#isleIsland.isle-light .isle-lyrics-state-hint,
+#isleIsland.isle-light .isle-call-hint,
+#isleIsland.isle-light .isle-call-kind,
+#isleIsland.isle-light .isle-call-control-label,
+#isleIsland.isle-light .isle-timer-phase,
+#isleIsland.isle-light .isle-stepper-name,
+#isleIsland.isle-light .isle-timer-switch-name,
+#isleIsland.isle-light .isle-task-add-icon,
+#isleIsland.isle-light .isle-reminder-remove,
+#isleIsland.isle-light .isle-reminders-empty,
+#isleIsland.isle-light .isle-cal-year,
+#isleIsland.isle-light .isle-cal-weekday,
+#isleIsland.isle-light .isle-cal-weekday.weekend,
+#isleIsland.isle-light .isle-cal-day.weekend,
+#isleIsland.isle-light .isle-cal-preview,
+#isleIsland.isle-light .isle-cal-target-arrow,
+#isleIsland.isle-light .isle-cal-target-row-account,
+#isleIsland.isle-light .isle-cal-world-meta,
+#isleIsland.isle-light .isle-cal-world-chip-city,
+#isleIsland.isle-light .isle-cal-empty,
+#isleIsland.isle-light .isle-notifications-heading,
+#isleIsland.isle-light .isle-notifications-dnd-text,
+#isleIsland.isle-light .isle-notification-body,
+#isleIsland.isle-light .isle-notification-time,
+#isleIsland.isle-light .isle-segment,
+#isleIsland.isle-light .isle-shelf-hint,
+#isleIsland.isle-light .isle-clip-age,
+#isleIsland.isle-light .isle-clip-url,
+#isleIsland.isle-light .isle-clip-subtle,
+#isleIsland.isle-light .isle-usage-stamp,
+#isleIsland.isle-light .isle-usage-reset,
+#isleIsland.isle-light .isle-usage-plan-plain,
+#isleIsland.isle-light .isle-usage-empty,
+#isleIsland.isle-light .isle-apps-heading,
+#isleIsland.isle-light .isle-apps-total,
+#isleIsland.isle-light .isle-apps-time,
+#isleIsland.isle-light .isle-device-connected,
+#isleIsland.isle-light .isle-device-none,
+#isleIsland.isle-light .isle-phone-hint,
+#isleIsland.isle-light .isle-phone-copy-text,
+#isleIsland.isle-light .isle-phone-leaving .isle-phone-status-text,
+#isleIsland.isle-light .isle-phone-away .isle-phone-status-text,
+#isleIsland.isle-light .isle-phone-step-text,
+#isleIsland.isle-light .isle-weather-condition,
+#isleIsland.isle-light .isle-weather-facts,
+#isleIsland.isle-light .isle-weather-hour-time { color: rgba(0, 0, 0, 0.6); }
+
+#isleIsland.isle-light .isle-art-placeholder,
+#isleIsland.isle-light .isle-empty-icon,
+#isleIsland.isle-light .isle-lyrics-state-icon,
+#isleIsland.isle-light .isle-lyrics-source,
+#isleIsland.isle-light .isle-reminder-title.done,
+#isleIsland.isle-light .isle-weather-divider { color: rgba(0, 0, 0, 0.44); }
+
+/* Hover fills on flat icon buttons. */
+#isleIsland.isle-light .isle-button:hover,
+#isleIsland.isle-light .isle-header-settings:hover,
+#isleIsland.isle-light .isle-stepper-button:hover,
+#isleIsland.isle-light .isle-reminder-remove:hover,
+#isleIsland.isle-light .isle-cal-world-toggle:hover,
+#isleIsland.isle-light .isle-lyrics-source:hover,
+#isleIsland.isle-light .isle-lyrics-source:focus { background-color: rgba(0, 0, 0, 0.08); }
+#isleIsland.isle-light .isle-button:active { background-color: rgba(0, 0, 0, 0.14); }
+
+/* Pill and round buttons: light translucent surface instead of dark grey. */
+#isleIsland.isle-light .isle-button-round,
+#isleIsland.isle-light .isle-pill-small,
+#isleIsland.isle-light .isle-call-control,
+#isleIsland.isle-light .isle-start-pill,
+#isleIsland.isle-light .isle-cal-today,
+#isleIsland.isle-light .isle-chat-new,
+#isleIsland.isle-light .isle-voice-action,
+#isleIsland.isle-light .isle-phone-remove {
+  background-color: rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+#isleIsland.isle-light .isle-button-round:hover,
+#isleIsland.isle-light .isle-pill-small:hover,
+#isleIsland.isle-light .isle-call-control:hover,
+#isleIsland.isle-light .isle-start-pill:hover,
+#isleIsland.isle-light .isle-cal-today:hover,
+#isleIsland.isle-light .isle-chat-new:hover,
+#isleIsland.isle-light .isle-voice-action:hover,
+#isleIsland.isle-light .isle-phone-remove:hover { background-color: rgba(0, 0, 0, 0.13); }
+#isleIsland.isle-light .isle-button-round:active,
+#isleIsland.isle-light .isle-pill-small:active,
+#isleIsland.isle-light .isle-call-control:active,
+#isleIsland.isle-light .isle-start-pill:active,
+#isleIsland.isle-light .isle-voice-action:active { background-color: rgba(0, 0, 0, 0.18); }
+
+#isleIsland.isle-light .isle-voice-stop,
+#isleIsland.isle-light .isle-voice-send-mic,
+#isleIsland.isle-light .isle-notification-dismiss,
+#isleIsland.isle-light .isle-clip-action,
+#isleIsland.isle-light .isle-corner-close { color: #1c1c1e; background-color: rgba(0, 0, 0, 0.1); }
+#isleIsland.isle-light .isle-voice-send-mic:hover,
+#isleIsland.isle-light .isle-notification-dismiss:hover,
+#isleIsland.isle-light .isle-clip-action:hover,
+#isleIsland.isle-light .isle-corner-close:hover { background-color: rgba(0, 0, 0, 0.16); }
+#isleIsland.isle-light .isle-corner-close:active { background-color: rgba(0, 0, 0, 0.22); }
+
+/* Primary inverted pill (OK / Run / Send): dark pill with white text on light surface. */
+#isleIsland.isle-light .isle-pill-white,
+#isleIsland.isle-light .isle-card-run,
+#isleIsland.isle-light .isle-voice-send { color: #ffffff; background-color: #1c1c1e; box-shadow: none; }
+#isleIsland.isle-light .isle-pill-white:hover,
+#isleIsland.isle-light .isle-card-run:hover,
+#isleIsland.isle-light .isle-voice-send:hover { background-color: #3a3a3c; }
+#isleIsland.isle-light .isle-pill-white:active,
+#isleIsland.isle-light .isle-card-run:active { background-color: #48484a; }
+
+/* Rows, cards and subtle surfaces. */
+#isleIsland.isle-light .isle-notification-row,
+#isleIsland.isle-light .isle-cal-event,
+#isleIsland.isle-light .isle-cal-world-row,
+#isleIsland.isle-light .isle-clip,
+#isleIsland.isle-light .isle-device-card,
+#isleIsland.isle-light .isle-output-button.active { background-color: rgba(0, 0, 0, 0.055); }
+#isleIsland.isle-light .isle-notification-row:hover,
+#isleIsland.isle-light .isle-clip:hover,
+#isleIsland.isle-light .isle-output-button.active:hover { background-color: rgba(0, 0, 0, 0.09); }
+#isleIsland.isle-light .isle-output-button:hover,
+#isleIsland.isle-light .isle-shelf-tile:hover,
+#isleIsland.isle-light .isle-cal-target-row:hover,
+#isleIsland.isle-light .isle-cal-month-title:hover,
+#isleIsland.isle-light .isle-weather-place-button:hover,
+#isleIsland.isle-light .isle-weather-place-button.active { background-color: rgba(0, 0, 0, 0.07); }
+#isleIsland.isle-light .isle-shelf-tile:focus { background-color: rgba(0, 0, 0, 0.1); }
+#isleIsland.isle-light .isle-chat-user,
+#isleIsland.isle-light .isle-usage-plan,
+#isleIsland.isle-light .isle-cal-target,
+#isleIsland.isle-light .isle-voice-idea,
+#isleIsland.isle-light .isle-device-tile,
+#isleIsland.isle-light .isle-phone-step-number,
+#isleIsland.isle-light .isle-art,
+#isleIsland.isle-light .isle-clip-thumb,
+#isleIsland.isle-light .isle-shelf-preview.thumbnail,
+#isleIsland.isle-light .isle-notification-glyph { background-color: rgba(0, 0, 0, 0.08); border-color: transparent; }
+#isleIsland.isle-light .isle-shelf-preview.thumbnail.whole { background-color: transparent; }
+#isleIsland.isle-light .isle-voice-idea:hover,
+#isleIsland.isle-light .isle-cal-target:hover,
+#isleIsland.isle-light .isle-cal-target:checked,
+#isleIsland.isle-light .isle-cal-accounts:hover { background-color: rgba(0, 0, 0, 0.12); }
+#isleIsland.isle-light .isle-card-terminal,
+#isleIsland.isle-light .isle-peek-code,
+#isleIsland.isle-light .isle-chat-command-text { background-color: rgba(0, 0, 0, 0.07); }
+
+/* Tabs and active mode toggles. */
+#isleIsland.isle-light .isle-tab:hover,
+#isleIsland.isle-light .isle-tab:focus { background-color: rgba(0, 0, 0, 0.06); }
+#isleIsland.isle-light .isle-tab:checked,
+#isleIsland.isle-light .isle-mode-toggle.on {
+  background-color: rgba(0, 0, 0, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+#isleIsland.isle-light .isle-mode-toggle.on:hover { background-color: rgba(0, 0, 0, 0.14); }
+#isleIsland.isle-light .isle-volume-row .isle-mode-toggle.on { background-color: transparent; box-shadow: none; }
+#isleIsland.isle-light .isle-volume-row .isle-mode-toggle.on:hover { background-color: rgba(0, 0, 0, 0.08); }
+
+/* Segmented controls, steppers and switches. */
+#isleIsland.isle-light .isle-segmented,
+#isleIsland.isle-light .isle-stepper { background-color: rgba(0, 0, 0, 0.07); }
+#isleIsland.isle-light .isle-timer-row:hover,
+#isleIsland.isle-light .isle-timer-row:focus { background-color: rgba(0, 0, 0, 0.08); }
+#isleIsland.isle-light .isle-switch { background-color: rgba(0, 0, 0, 0.2); }
+#isleIsland.isle-light .isle-segment:hover { background-color: rgba(0, 0, 0, 0.06); }
+#isleIsland.isle-light .isle-segment:checked {
+  background-gradient-direction: none;
+  background-color: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Text fields. */
+#isleIsland.isle-light .isle-entry,
+#isleIsland.isle-light .isle-voice-entry,
+#isleIsland.isle-light .isle-voice-entry:hover,
+#isleIsland.isle-light .isle-reminder-field,
+#isleIsland.isle-light .isle-stepper-entry {
+  color: #1c1c1e !important;
+  caret-color: #1c1c1e;
+}
+#isleIsland.isle-light .isle-entry,
+#isleIsland.isle-light .isle-voice-entry,
+#isleIsland.isle-light .isle-voice-entry:hover { background-color: rgba(0, 0, 0, 0.07) !important; }
+#isleIsland.isle-light .isle-entry:focus,
+#isleIsland.isle-light .isle-voice-entry:focus,
+#isleIsland.isle-light .isle-voice-entry:focus:hover,
+#isleIsland.isle-light .isle-stepper-entry:hover,
+#isleIsland.isle-light .isle-stepper-entry:focus { background-color: rgba(0, 0, 0, 0.11) !important; }
+#isleIsland.isle-light .isle-entry StLabel.hint-text,
+#isleIsland.isle-light .isle-voice-entry StLabel.hint-text,
+#isleIsland.isle-light .isle-reminder-field StLabel.hint-text { color: rgba(0, 0, 0, 0.48) !important; }
+#isleIsland.isle-light .isle-stepper-locked .isle-stepper-entry { color: rgba(0, 0, 0, 0.48) !important; }
+
+/* Tracks, fills, dividers, dots and indicators. */
+#isleIsland.isle-light .isle-reminder-line { background-color: rgba(0, 0, 0, 0.12); }
+#isleIsland.isle-light .isle-cal-world-strip { border-top-color: rgba(0, 0, 0, 0.12); }
+#isleIsland.isle-light .isle-reminder-strike { background-color: rgba(0, 0, 0, 0.45); }
+#isleIsland.isle-light .isle-reminder-check { border-color: rgba(0, 0, 0, 0.35); }
+#isleIsland.isle-light .isle-reminder-check:hover { border-color: rgba(0, 0, 0, 0.6); }
+#isleIsland.isle-light .isle-reminder-check.faint { border-color: rgba(0, 0, 0, 0.18); }
+#isleIsland.isle-light .isle-level,
+#isleIsland.isle-light .isle-slider-track,
+#isleIsland.isle-light .isle-usage-track,
+#isleIsland.isle-light .isle-apps-track { background-color: rgba(0, 0, 0, 0.14); }
+#isleIsland.isle-light .isle-level-fill,
+#isleIsland.isle-light .isle-bar,
+#isleIsland.isle-light .isle-slider-fill,
+#isleIsland.isle-light .isle-slider-knob,
+#isleIsland.isle-light .isle-lyric-dot,
+#isleIsland.isle-light .isle-usage-dot.shown { background-color: #1c1c1e; }
+#isleIsland.isle-light .isle-usage-dot { background-color: rgba(0, 0, 0, 0.24); }
+#isleIsland.isle-light .isle-usage-dot:hover { background-color: rgba(0, 0, 0, 0.48); }
+#isleIsland.isle-light .isle-cal-dot { background-color: rgba(0, 0, 0, 0.5); }
+#isleIsland.isle-light .isle-cal-dot.on-today { background-color: #ffffff; }
+#isleIsland.isle-light .isle-cal-day:hover { background-color: rgba(0, 0, 0, 0.08); }
+#isleIsland.isle-light .isle-cal-day.selected { background-color: rgba(0, 0, 0, 0.14); }
+#isleIsland.isle-light .isle-cal-day.today { color: #ffffff; background-color: #ff453a; }
+#isleIsland.isle-light .isle-cal-day.today:hover { background-color: #e0352b; }
+#isleIsland.isle-light .isle-clip:selected { border-color: #1c1c1e; }
+#isleIsland.isle-light .isle-device-battery-body { border-color: rgba(0, 0, 0, 0.45); }
+#isleIsland.isle-light .isle-device-battery-nub { background-color: rgba(0, 0, 0, 0.45); }
+
+/* Signal colours deepened for contrast on a light surface. */
+#isleIsland.isle-light .isle-recording-time,
+#isleIsland.isle-light .isle-peek-denied,
+#isleIsland.isle-light .isle-card-output-failed,
+#isleIsland.isle-light .isle-card-risk-removes,
+#isleIsland.isle-light .isle-card-failed,
+#isleIsland.isle-light .isle-call-muted,
+#isleIsland.isle-light .isle-compact-warning,
+#isleIsland.isle-light .isle-cal-month-name,
+#isleIsland.isle-light .isle-usage-percent.critical,
+#isleIsland.isle-light .isle-device-card.low .isle-device-level,
+#isleIsland.isle-light .isle-device-card.low .isle-device-connected { color: #c92a22; }
+#isleIsland.isle-light .isle-call-icon,
+#isleIsland.isle-light .isle-call-duration,
+#isleIsland.isle-light .isle-tab-call StIcon,
+#isleIsland.isle-light .isle-peek-allowed,
+#isleIsland.isle-light .isle-card-done,
+#isleIsland.isle-light .isle-chat-copied,
+#isleIsland.isle-light .isle-card-copied { color: #1a8c3a; }
+#isleIsland.isle-light .isle-reminders-title,
+#isleIsland.isle-light .isle-reminders-count,
+#isleIsland.isle-light .isle-phone-note,
+#isleIsland.isle-light .isle-phone-note-text,
+#isleIsland.isle-light .isle-phone-warning { color: #c26a00; }
+#isleIsland.isle-light .isle-cal-accounts { color: #1a66cc; }
+
 /* GNOME 47 and later: the accent the user picked in Settings → Appearance (controller.js adds the class). */
 #isleIsland.isle-accent-system .isle-pill-accent,
 #isleIsland.isle-accent-system .isle-card-run,
@@ -2071,7 +2409,11 @@
 #isleIsland.isle-accent-system .isle-voice-send,
 #isleIsland.isle-accent-system .isle-call-control:checked,
 #isleIsland.isle-accent-system .isle-cal-world-toggle:checked,
-#isleIsland.isle-accent-system .isle-dnd-toggle:checked { color: -st-accent-fg-color; background-color: -st-accent-color; }
+#isleIsland.isle-accent-system .isle-dnd-toggle:checked,
+#isleIsland.isle-accent-system .isle-slider-fill { color: -st-accent-fg-color; background-color: -st-accent-color; }
+/* The seekbar with its wave on (media.js): white on dark looks, dark ink on a light surface, as the wave itself. */
+#isleIsland .isle-slider.isle-slider-white .isle-slider-fill { background-color: #ffffff; }
+#isleIsland.isle-light .isle-slider.isle-slider-white .isle-slider-fill { background-color: #1c1c1e; }
 #isleIsland.isle-accent-system .isle-pill-accent:hover,
 #isleIsland.isle-accent-system .isle-card-run:hover,
 #isleIsland.isle-accent-system .isle-pill-decision:hover,
@@ -2089,6 +2431,7 @@
 #isleIsland.isle-accent-system .isle-voice-entry:focus:hover,
 #isleIsland.isle-accent-system .isle-reminder-field { selection-background-color: st-transparentize(-st-accent-color, 0.4); }
 #isleIsland.isle-accent-system .isle-cal-accounts { color: st-lighten(-st-accent-color, 25%); }
+#isleIsland.isle-light.isle-accent-system .isle-cal-accounts { color: st-darken(-st-accent-color, 15%); }
 
 /* Dark tint: the accent flat, as GNOME's own toggles. */
 #isleIsland.isle-glass-dark .isle-pill-accent,

@@ -103,7 +103,7 @@
       </choices>
       <default>'isle'</default>
       <summary>Island</summary>
-      <description>isle: Isle's own black. shell: the GNOME Shell theme's top bar, for the fill, text, icons and accent.</description>
+      <description>isle: Isle's own black. shell: the island takes the GNOME Shell theme's colour. The top bar is not affected.</description>
     </key>
     <key name="glass" type="b">
       <default>false</default>
@@ -115,11 +115,6 @@
       <default>45</default>
       <summary>Glass colour opacity</summary>
       <description>With Glass on and the GNOME Shell theme's colour: how much of that colour covers the glass, from 0 (only the blur and tint show) to 100 (the colour, solid). The tint does not change it.</description>
-    </key>
-    <key name="top-bar-mac" type="b">
-      <default>true</default>
-      <summary>See-through top bar</summary>
-      <description>On, Isle paints the top bar, from see-through to black. Off, the GNOME Shell theme's top bar is left as it is.</description>
     </key>
     <key name="top-bar-opacity" type="i">
       <range min="0" max="100"/>

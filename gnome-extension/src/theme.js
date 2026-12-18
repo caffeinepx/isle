@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// The island's look: Isle's own black or the GNOME Shell theme's colour (shellTheme.js), and glass over what is
+// The island's look: Isle's own black or the GNOME Shell theme's colour (shellColour.js), and glass over what is
 // behind it (liquidGlass/), under a smoke of that same colour. What Cairo paints in the island's colour asks here;
 // CSS does the rest. Settings loads it too: no shell imports.
 
@@ -10,16 +10,17 @@ import {AI} from './palette.js';
 const LOOKS = {
     black: {fill: [0, 0, 0, 1], solid: [0, 0, 0], edge: null},
     // Clear liquid glass: what is behind blurred as it is, its light and colour kept (a touch brighter, as glass
-    // gathers light), under a thin cool smoke; a hairline rim lit from above, a faint sheen. Not frosted: the backdrop
+    // gathers light), under a thin cool smoke; a faint hairline rim, the same all round (none brighter on top: it
+    // looks wrong over a light wallpaper). Not frosted: the backdrop
     // is not pressed into a band of grey.
     glass: {fill: [0.06, 0.068, 0.09, 0.16], solid: [0.085, 0.09, 0.11],
-        edge: {color: [1, 1, 1], top: 0.2, bottom: 0.08}},
+        edge: {color: [1, 1, 1], top: 0.08, bottom: 0.08}},
 };
 
 // Glass at its darkest (Settings' tint at 100): dark smoked glass, as GNOME's blurred menus look: what is behind
 // blurred, its light dimmed to about two fifths and its colour kept, under a thin dark smoke; a faint rim.
 const DARK_GLASS = {fill: [0.02, 0.025, 0.03, 0.3], solid: [0.06, 0.07, 0.07],
-    edge: {top: 0.07, bottom: 0.04}};
+    edge: {top: 0.05, bottom: 0.05}};
 
 let current = 'black';
 /** Glass with Settings' tint applied (see `setTheme`). */
@@ -85,14 +86,27 @@ export function solid() {
     return current === 'glass' ? rgb.map((channel, i) => mix(under[i], channel, shellOpacity)) : rgb;
 }
 
-/** The rim of light round the island ({color, top, bottom}: its alpha at the top and the bottom), or null. */
-export function edge() {
-    return look().edge;
+/** Whether the island's surface is light (a light GNOME Shell theme), so text, icons and controls use dark ink. */
+export function isLight() {
+    if (!shellFill)
+        return false;
+    const [r, g, b] = shellFill;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.45;
 }
 
-/** A signal colour (green, red, orange…) as RGB for the island: on black as it is, lifted a quarter towards white on
- * glass, whose lighter grey would dull it (an icon, a ring, a badge). */
+/** The rim of light round the island ({color, top, bottom}: its alpha at the top and the bottom), or null. */
+export function edge() {
+    const rim = look().edge;
+    if (!rim)
+        return null;
+    return isLight() ? {color: [0, 0, 0], top: 0.1, bottom: 0.1} : rim;
+}
+
+/** A signal colour (green, red, orange…) as RGB for the island: on black as it is, darkened on a light surface,
+ * lifted a quarter towards white on dark glass, whose lighter grey would dull it (an icon, a ring, a badge). */
 export function semantic(rgb) {
+    if (isLight())
+        return rgb.map(c => c * 0.8);
     return current === 'black' ? rgb : rgb.map(c => c + (1 - c) * 0.25);
 }
 /** An alert's colour from its tone's name in `colors`: an AI's own colour (palette.js `AI`) as it is on every look,

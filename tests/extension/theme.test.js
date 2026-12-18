@@ -60,3 +60,16 @@ test('the shell colour lies over glass at its own opacity, whatever the tint', (
     assert.deepEqual(Theme.fill(), [0.2, 0.4, 0.6, 1]);
     Theme.setShellFill(null);
 });
+
+test('light shell colours flip the island to dark ink and a dark rim', () => {
+    Theme.setShellFill(null);
+    assert.equal(Theme.isLight(), false);
+    Theme.setShellFill([0.12, 0.12, 0.14, 1]);
+    assert.equal(Theme.isLight(), false);
+    Theme.setShellFill([0.94, 0.93, 0.91, 1]);
+    assert.equal(Theme.isLight(), true);
+    Theme.setTheme('glass');
+    assert.deepEqual(Theme.edge().color, [0, 0, 0]);
+    Theme.setShellFill(null);
+    Theme.setTheme('black');
+});

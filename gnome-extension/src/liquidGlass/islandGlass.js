@@ -22,7 +22,7 @@ const PATH = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
 const MARGIN = 128;
 const SHADOW_MAX = 40;
 /** What `_sync` compares to see the island has changed: its place, size and outline. */
-const KEY_LENGTH = 10;
+const KEY_LENGTH = 11;
 
 /** Glasses alive: the screen's paints are followed while there is one. */
 let users = 0;
@@ -160,6 +160,7 @@ export class IslandGlass {
         key[7] = outline.shoulder;
         key[8] = outline.radius;
         key[9] = outline.height;
+        key[10] = outline.gap;
         const last = this._lastKey;
         let same = true;
         for (let i = 0; i < KEY_LENGTH; i++) {
@@ -177,10 +178,14 @@ export class IslandGlass {
         glass.set_size(width + MARGIN * 2, height + MARGIN * 2);
         glass.setResolution(width + MARGIN * 2, height + MARGIN * 2);
         const left = outline.cx - outline.body - outline.shoulder;
-        glass.setGlassGeometry(MARGIN + left, MARGIN, (outline.body + outline.shoulder) * 2, outline.height);
+        // A pill floats `gap` below the top: the glass starts there, and its top corners are round.
+        const top = MARGIN + outline.gap;
+        const tall = outline.height - outline.gap;
+        glass.setGlassGeometry(MARGIN + left, top, (outline.body + outline.shoulder) * 2, tall);
         glass.setNotch({
-            cx: MARGIN + outline.cx, y: MARGIN, height: outline.height,
+            cx: MARGIN + outline.cx, y: top, height: tall,
             bar: outline.bar, body: outline.body, shoulder: outline.shoulder, radius: outline.radius,
+            crown: outline.crown,
         });
         glass.syncSources();
     }

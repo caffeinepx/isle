@@ -113,6 +113,8 @@ uniform float notch_h;
 uniform float notch_bar;
 uniform float notch_body;
 uniform float notch_shoulder;
+// Isle's pill: the body's top corners' radius (0 keeps them square, cut by the top of the actor).
+uniform float notch_crown;
 
 // Multi-region mode, for Quick Settings' toggle-button glass: up to
 // MAX_GLASS_REGIONS separate rounded rects drawn from the same blurred
@@ -170,7 +172,7 @@ float sdIsland(vec2 p) {
     if (bodyH > 0.001 && bw > 0.001) {
         vec2 c = vec2(p.x, p.y - (bar + H) * 0.5);
         float hy = bodyH * 0.5;
-        float r = c.y > 0.0 ? rad : 0.0;
+        float r = c.y > 0.0 ? rad : min(max(notch_crown, 0.0), min(bw, hy));
         vec2 q = abs(c) - vec2(bw, hy) + vec2(r);
         sdBody = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
     }

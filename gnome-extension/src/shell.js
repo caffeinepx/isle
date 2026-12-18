@@ -70,8 +70,7 @@ export class TopBar extends Signals.EventEmitter {
         this._clockParentSet = this._dateMenu.container.connect('parent-set', () => this._onClockMoved());
 
         this._settingsChanged = [
-            // Glass's tint, refraction and colour opacity are the island's alone: the bar does not follow them.
-            ...['top-bar-style', 'top-bar-opacity', 'top-bar-mac', 'top-bar-color', 'island-theme', 'appearance', 'glass'].map(key => settings.connect(`changed::${key}`, () => {
+            ...['top-bar-style', 'top-bar-opacity', 'top-bar-color', 'island-theme', 'glass'].map(key => settings.connect(`changed::${key}`, () => {
                 this._yielded = false;
                 const blended = this._blended;
                 this._syncWindowWatch(false);
@@ -289,15 +288,8 @@ export class TopBar extends Signals.EventEmitter {
             delete Main.panel.toggleCalendar;
     }
 
-    /** Whether Isle paints the bar. GNOME Shell leaves the theme's bar. */
-    get ownsBar() {
-        return this._settings.get_string('appearance') !== 'shell';
-    }
-
     /** The bar's opacity in %: Settings' slider, else as the older Glass (0) or Black (100) choice says. */
     get opacity() {
-        if (!this.ownsBar)
-            return null;
         if (this._settings.get_user_value('top-bar-opacity'))
             return this._settings.get_int('top-bar-opacity');
         return this._settings.get_string('top-bar-style') === 'black' ? 100 : 0;
@@ -362,9 +354,7 @@ export class TopBar extends Signals.EventEmitter {
     /** Whether the bar is as black as the island; otherwise the island hangs from the screen's top edge.
      * A glass island never is, nor one by a bar Isle doesn't colour (its colour isn't known). */
     get blendsIn() {
-        const shell = this._settings.get_string('appearance') === 'shell';
-        const glass = this._settings.get_boolean('glass');
-        return this.colors && this.opacity >= 100 && !shell && !glass;
+        return this.colors && this.opacity >= 100 && !this._settings.get_boolean('glass');
     }
 
     /** Keeps the top bar's centre clear for the island, `footprint` px wide with its shoulders: GNOME's clock there
@@ -573,10 +563,10 @@ export class TopBar extends Signals.EventEmitter {
         this._syncColor();
         const inBar = this._settings.get_boolean('island-in-top-bar');
         this._gap = inBar && this._settings.get_boolean('notch-gap') ? GAP_PX : 0;
-        // The GNOME Shell look leaves the theme's bar, and its height. The bar's height changes with these;
-        // `height-changed` re-lays out the island. Its colour left to the theme or another extension (#63): nor its
-        // text's white and shadow, which go with Isle's colours.
-        const styled = this._atTop && this.ownsBar;
+        const styled = this._atTop;
+        // The bar's height changes with these; `height-changed` re-lays out the island.
+        // Its colour left to the theme or another extension (#63): nor its text's white and shadow, which go with
+        // Isle's colours. Its height is still Isle's, round the island.
         const colored = styled && this.colors;
         setStyleClasses(Main.panel, {
             [BAR_CLASS]: colored,
@@ -589,7 +579,7 @@ export class TopBar extends Signals.EventEmitter {
     /** Whether Isle colours the bar (Settings), from glass to black; off, it keeps the colour the theme or another
      * extension gives it. */
     get colors() {
-        return this.ownsBar && this._settings.get_boolean('top-bar-color');
+        return this._settings.get_boolean('top-bar-color');
     }
 
     /** The bar's opacity in % as Isle colours it; null off the top, or with its colour left to others (`colors`). */
@@ -627,8 +617,8 @@ export class TopBar extends Signals.EventEmitter {
         return opacity >= 100 ? 'background-color: #000000' : `background-color: rgba(0, 0, 0, ${opacity / 100})`;
     }
 
-    /** The bar's style with Isle's colour at `opacity` (none while the theme owns the bar, or the bar is not at
-     * the top), the rest of it left alone: the current one itself when Isle's colour is already in effect there. */
+    /** The bar's style with Isle's colour at `opacity`, the rest of it left alone: the current one itself when
+     * Isle's colour is already in effect there. */
     _wantedStyle(opacity = this._color) {
         const rule = this._barRule(opacity);
         if (rule)
@@ -636,8 +626,7 @@ export class TopBar extends Signals.EventEmitter {
         return restyle(Main.panel.get_style(), rule ? [rule] : [], text => this._own.has(text));
     }
 
-    /** Sets Isle's colour, leaving the rest of the style alone; writes nothing when it is in effect already, and
-     * no colour while the theme owns the bar. */
+    /** Sets Isle's colour, leaving the rest of the style alone; writes nothing when it is in effect already. */
     _syncColor(opacity = this._color) {
         const wanted = this._wantedStyle(opacity);
         if (wanted === Main.panel.get_style())

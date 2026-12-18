@@ -493,7 +493,7 @@ export default class IslePreferences extends ExtensionPreferences {
         const clock = new Adw.PreferencesGroup({title: 'Clock'});
         const bar = new Adw.PreferencesGroup({title: 'Top Bar'});
         const behaviour = new Adw.PreferencesGroup({title: 'Behaviour'});
-        look.add(choiceRow(settings, 'appearance', 'Island', 'Black, or the GNOME Shell theme’s top bar', [
+        look.add(choiceRow(settings, 'appearance', 'Island', 'Black, or the GNOME Shell theme’s colour. The top bar is not affected', [
             ['isle', 'Black'],
             ['shell', 'GNOME Shell'],
         ]));

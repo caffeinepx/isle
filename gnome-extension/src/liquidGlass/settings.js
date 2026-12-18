@@ -19,7 +19,7 @@ const VALUES = {
     'glass-max-z': 88.0,
     'glass-profile-shape-n': 3.6,
     'glass-rim-directional-power': 1.9,
-    'glass-rim-intensity': 0.5,
+    'glass-rim-intensity': 0.0,
     'glass-rim-light-color-intensity': 1.0,
     'glass-rim-power': 3.0,
     'glass-rim-width': 2.3,

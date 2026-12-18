@@ -32,8 +32,8 @@ lists and for keys this branch removed.
 
 Notes:
 - Node 26 rejects CI's `--experimental-default-type=module` flag. Use the plain `node --test` command above.
-- These eslint errors are known and belong to this branch, not to the merge: `no-useless-assignment` in
-  `src/shellTheme.js`, `src/pages/weather.js`, and an unused `lookup` in `shellTheme.js`. A merge must not add any more.
+- This eslint error is known and belongs to this branch, not to the merge: `no-useless-assignment` in
+  `src/pages/weather.js`. A merge must not add any more.
 
 ## What `personal` adds (keep all of it)
 
@@ -48,13 +48,12 @@ Notes:
   - The gschema: `weather-*` keys and `shortcut-weather`.
 - When upstream adds a new list of page names, add `weather` to it.
 
-### GNOME Shell colours (`appearance` = `isle` | `shell`)
-- `src/shellTheme.js` reads the shell theme's colours for the island.
-- `shell.js`: `ownsBar` (appearance ≠ `shell`) gates everything Isle does to the top bar: the style classes, `_atTop`,
-  `_color`, the window watch and black beside windows. Upstream's `colors` getter is
-  `this.ownsBar && top-bar-color`, so any upstream check of `this.colors` also respects the shell look.
-- `prefs.js`: the top-bar rows (Colour the top bar, Top bar, Black beside windows, Compact top bar) show only while
-  Isle owns the bar (`syncBarRows`). Add new top-bar rows from upstream to that list.
+### GNOME Shell colour for the island (`appearance` = `isle` | `shell`)
+- Island only. `src/shellColour.js` reads the theme's `#panel` background through a throwaway `St.Widget`
+  (`name: 'panel'`), never the theme, its stylesheet or `Main.panel`; it re-reads on `St.ThemeContext` `changed`.
+  `controller.js` `_syncTheme` passes it to `Theme.setShellFill`. A see-through result gives Isle's black.
+- The top bar is upstream's: `shell.js` and the top-bar rows in `prefs.js` ignore `appearance`. The old `ownsBar`, the
+  `top-bar-mac` key and `shellTheme.js` (CSS injection, icon tinting) are gone; do not bring them back.
 - `controller.js` `_syncTheme` keeps this branch's body. Its watched keys are `appearance`, `glass` and
   `glass-color-opacity`, plus upstream's own watches such as `page-order` beside them.
 
@@ -71,7 +70,7 @@ Notes:
 - Glass is island-only: if upstream reintroduces glass or blur on the top bar, leave it out. `glass.js` clones
   `Main.panel`, not `panelBox`, because Blur my Shell's panel blur flickers when copied.
 - The separate Liquid Glass extension must stay off: its Isle hook hides the island's first child.
-- Known gap: the glass outline is a notch and doesn't match upstream's Pill shape.
+- The glass outline follows the island: a notch with shoulders, or a pill round at all four corners.
 
 ### Other
 - Sun/moon world clocks on the Calendar page.

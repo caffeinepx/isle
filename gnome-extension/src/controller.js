@@ -34,7 +34,7 @@ import {PeekView} from './peek.js';
 import {pageOrder} from './pageOrder.js';
 import * as Playback from './playback.js';
 import {KeyboardWatcher, OsdHook, REACH_PX, TopBar, windowAtTop} from './shell.js';
-import * as ShellTheme from './shellTheme.js';
+import * as ShellColour from './shellColour.js';
 import {ShelfHelper} from './shelfHelper.js';
 import {isShelfCopy, saveToDownloads, showInFiles} from './downloads.js';
 import {AppsPage} from './pages/apps.js';
@@ -52,7 +52,6 @@ import {SystemPage} from './pages/system.js';
 import {WeatherPage} from './pages/weather.js';
 import {ReminderWatcher} from './reminders.js';
 import * as Theme from './theme.js';
-import {paint} from './shellTheme.js';
 import {GREETING, InstalledApps, UNDO_MS, VoiceView, stopUnit, actionTypes, aiSettings, openSetUp, openSignIn, runActions, signInHint, stopPending, voiceContext} from './voice.js';
 import {autoHide, fullscreenTakes, revealBand} from './visibilityRules.js';
 import {TextWriter} from './writer.js';
@@ -456,11 +455,8 @@ export class Controller {
         this._syncEventAlerts();
         this._syncPages();
         try {
-            // The colours changed (or were read for the first time): the island takes them (see `_syncTheme`).
-            ShellTheme.watch(this._settings, this._island, this._extension.dir.get_child('stylesheet.css'), () => {
-                this._syncTheme();
-            });
-
+            // The shell theme changed its colour: the island takes it (see `_syncTheme`).
+            ShellColour.watch(() => this._syncTheme());
         } catch (e) {
             console.warn(`Isle: shell colours were left off: ${e.message}`);
         }
@@ -1487,12 +1483,12 @@ export class Controller {
         this._settings.set_boolean('glass', true);
     }
 
-    /** Black or the shell theme (shellTheme.js), with liquid glass under that colour (liquidGlass/), the glass with
+    /** Black or the shell theme's colour (shellColour.js), with liquid glass under that colour (liquidGlass/), the glass with
      * GNOME's accent (see theme.js). */
     _syncTheme() {
         this._migrateGlass();
         const shell = this._settings.get_string('appearance') === 'shell';
-        Theme.setShellFill(shell ? [paint.red, paint.green, paint.blue, paint.alpha] : null);
+        Theme.setShellFill(shell ? ShellColour.read() : null);
         Theme.setShellOpacity(this._settings.get_int('glass-color-opacity') / 100);
         Theme.setTheme(this._settings.get_boolean('glass') ? 'glass' : 'black');
         for (const island of [this._island, ...this._mirrors.map(mirror => mirror.island)])
@@ -1511,9 +1507,14 @@ export class Controller {
     _styleIsland(island) {
         const shell = this._settings.get_string('appearance') === 'shell';
         const see = Theme.translucent();
-        // The glass stylesheet forces Isle's whites and blues; shell colours keep their own.
+        const light = Theme.isLight();
+        // The glass stylesheet forces Isle's whites and blues; shell colours keep their own, with dark ink on light themes.
         const styled = see && !shell;
-        for (const [name, on] of [['isle-translucent', styled], ['isle-accent-system', styled && HAS_ACCENT]]) {
+        for (const [name, on] of [
+            ['isle-translucent', styled],
+            ['isle-light', light],
+            ['isle-accent-system', (styled || light) && HAS_ACCENT],
+        ]) {
             if (on)
                 island.add_style_class_name(name);
             else
@@ -3831,7 +3832,7 @@ export class Controller {
             monitor.remove_watch(this._activeWatch);
 
         try {
-            ShellTheme.unwatch();
+            ShellColour.unwatch();
         } catch (e) {
             // Already stopped.
         }
@@ -3916,7 +3917,7 @@ export class Controller {
         for (const watch of [this._idleWatch, this._batteryIdleWatch, this._activeWatch].filter(Boolean))
             monitor.remove_watch(watch);
         try {
-            ShellTheme.unwatch();
+            ShellColour.unwatch();
         } catch (e) {
             // Already stopped.
         }
