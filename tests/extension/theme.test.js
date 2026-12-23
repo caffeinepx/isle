@@ -14,7 +14,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../gnome-exten
 test('the schema offers Black, Glass and Clear Glass, Black by default', () => {
     const schema = readFileSync(resolve(root, 'schemas/org.gnome.shell.extensions.isle.gschema.xml'), 'utf8');
     const key = schema.match(/<key name="island-theme"[\s\S]*?<\/key>/)[0];
-    assert.deepEqual([...key.matchAll(/<choice value="([^"]+)"\/>/g)].map(m => m[1]), ['black', 'glass', 'clear']);
+    assert.deepEqual([...key.matchAll(/<choice value="([^"]+)"\/>/g)].map(m => m[1]), ['black', 'glass', 'clear', 'crystal']);
     assert.match(key, /<default>'black'<\/default>/);
 });
 
