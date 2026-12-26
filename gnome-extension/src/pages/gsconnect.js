@@ -20,7 +20,6 @@ import {
     hasActivePhoneMedia,
     isPhoneSftpUri,
     pickActiveDevice,
-    phonePositionUs,
     phoneColumnSplit,
     pickActivePhonePlayer,
     replyKindForNotification,
@@ -52,7 +51,6 @@ class GSConnectPage extends Page {
         this._activeEntry = null;
         this._toastTimer = 0;
         this._agoTimer = 0;
-        this._progressTimer = 0;
         this._destroyed = false;
 
         this._extraHeight = this._calcExtraHeight();
@@ -92,6 +90,7 @@ class GSConnectPage extends Page {
             style_class: 'isle-phone-workspace',
             x_expand: true,
             y_expand: true,
+            clip_to_allocation: true,
         });
         this._left = new St.BoxLayout({
             ...VERTICAL,
@@ -108,7 +107,7 @@ class GSConnectPage extends Page {
         this._buildNotificationsPanel();
         this.add_child(this._grid);
 
-        this._gsconnect.connectObject('changed', () => this._refresh(), 'position', () => this._syncProgress(), this);
+        this._gsconnect.connectObject('changed', () => this._refresh(), this);
         this._center.connectObject(
             'changed', () => this._refreshNotifications(),
             'updated', () => this._refreshNotifications(),
@@ -188,19 +187,6 @@ class GSConnectPage extends Page {
 
     onActivate() {
         this._refresh();
-        if (!this._progressTimer) {
-            this._progressTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
-                if (this._destroyed || !this.active) {
-                    this._progressTimer = 0;
-                    return GLib.SOURCE_REMOVE;
-                }
-                const player = this._activePhonePlayer();
-                if (player && player.status === 'Playing')
-                    this._gsconnect.refreshPosition(player.busName);
-                this._syncProgress(player);
-                return GLib.SOURCE_CONTINUE;
-            });
-        }
         if (!this._agoTimer) {
             this._agoTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, REFRESH_AGO_S, () => {
                 if (this._destroyed || !this.active) {
@@ -208,7 +194,6 @@ class GSConnectPage extends Page {
                     return GLib.SOURCE_REMOVE;
                 }
                 this._refreshMedia();
-                this._syncProgress();
                 this._refreshNotifications();
                 return GLib.SOURCE_CONTINUE;
             });
@@ -221,10 +206,6 @@ class GSConnectPage extends Page {
             this._agoTimer = 0;
         }
         this._closeInlineReply(true);
-        if (this._progressTimer) {
-            GLib.source_remove(this._progressTimer);
-            this._progressTimer = 0;
-        }
     }
 
     _buildDeviceCard() {
@@ -418,6 +399,7 @@ class GSConnectPage extends Page {
             y_align: Clutter.ActorAlign.CENTER,
         });
 
+        this._mediaCard.connect('notify::allocation', () => this._fitMediaArt());
         this._mediaArt = new St.Bin({
             style_class: 'isle-phone-media-art',
             x_align: Clutter.ActorAlign.CENTER,
@@ -443,54 +425,6 @@ class GSConnectPage extends Page {
         });
         this._mediaArtist.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         stack.add_child(this._mediaArtist);
-
-        const seekRow = new St.BoxLayout({
-            style_class: 'isle-phone-media-seek',
-            x_expand: true,
-        });
-        this._mediaElapsed = label('0:00', 'isle-phone-media-time', {y_align: Clutter.ActorAlign.CENTER});
-        this._mediaTotal = label('0:00', 'isle-phone-media-time isle-phone-media-time-end', {y_align: Clutter.ActorAlign.CENTER});
-        this._mediaProgress = new St.Widget({
-            style_class: 'isle-phone-media-progress',
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            visible: false,
-            layout_manager: new Clutter.BinLayout(),
-        });
-        this._mediaProgress.add_child(new St.Widget({
-            style_class: 'isle-phone-media-progress-track',
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        this._mediaProgressFill = new St.Widget({
-            style_class: 'isle-phone-media-progress-fill',
-            x_align: Clutter.ActorAlign.START,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        this._mediaProgress.add_child(this._mediaProgressFill);
-        this._mediaProgress.reactive = true;
-        this._mediaProgress.connect('notify::allocation', () => {
-            if (!this._seeking)
-                this._syncProgress();
-        });
-        this._mediaProgress.connect('button-press-event', (_actor, event) => this._seekFromEvent(event));
-        this._mediaProgress.connect('motion-event', (_actor, event) => {
-            if (this._seeking)
-                return this._seekFromEvent(event, false);
-            return Clutter.EVENT_PROPAGATE;
-        });
-        this._mediaProgress.connect('button-release-event', (_actor, event) => {
-            if (!this._seeking)
-                return Clutter.EVENT_PROPAGATE;
-            this._seekFromEvent(event, true);
-            this._seeking = false;
-            return Clutter.EVENT_STOP;
-        });
-        seekRow.add_child(this._mediaElapsed);
-        seekRow.add_child(this._mediaProgress);
-        seekRow.add_child(this._mediaTotal);
-        stack.add_child(seekRow);
-        this._mediaSeekRow = seekRow;
 
         const controls = new St.BoxLayout({
             style_class: 'isle-phone-media-controls',
@@ -524,6 +458,20 @@ class GSConnectPage extends Page {
 
         this._leftSpacer = new St.Widget({y_expand: true, visible: false});
         this._left.add_child(this._leftSpacer);
+    }
+
+
+    _fitMediaArt() {
+        if (!this._mediaArt || !this._mediaCard)
+            return;
+        const height = this._mediaCard.get_height();
+        if (height <= 0)
+            return;
+        // Leave room for title, artist, transport and card padding.
+        const size = Math.max(48, Math.min(84, Math.floor(height - 112)));
+        const style = 'width: ' + size + 'px; height: ' + size + 'px;';
+        if (this._mediaArt.style !== style)
+            this._mediaArt.style = style;
     }
 
     _activePhonePlayer() {
@@ -573,7 +521,6 @@ class GSConnectPage extends Page {
         setEnabled(this._mediaPrevBtn, player.canGoPrevious);
         setEnabled(this._mediaPlayBtn, player.canPlay || player.canPause);
         setEnabled(this._mediaNextBtn, player.canGoNext);
-        this._syncProgress(player);
 
         if (player.artUrl !== this._lastMediaArtUrl) {
             this._lastMediaArtUrl = player.artUrl;
@@ -623,54 +570,6 @@ class GSConnectPage extends Page {
     }
 
 
-
-    _syncProgress(player = this._activePhonePlayer()) {
-        if (!this._mediaProgress || !this._mediaProgressFill)
-            return;
-        if (!player || !this._mediaCard?.visible) {
-            this._mediaProgress.visible = false;
-            if (this._mediaSeekRow)
-                this._mediaSeekRow.visible = false;
-            return;
-        }
-        const length = Number(player.lengthUs) || 0;
-        this._mediaProgress.visible = length > 0;
-        if (this._mediaSeekRow)
-            this._mediaSeekRow.visible = length > 0;
-        if (length <= 0)
-            return;
-        const position = this._seeking && this._seekPreviewUs != null
-            ? this._seekPreviewUs
-            : phonePositionUs(player, GLib.get_monotonic_time());
-        const fraction = Math.max(0, Math.min(1, position / length));
-        const width = this._mediaProgress.get_width();
-        if (width > 0)
-            this._mediaProgressFill.set_width(Math.round(width * fraction));
-        if (this._mediaElapsed)
-            this._mediaElapsed.text = Format.duration(position / 1000);
-        if (this._mediaTotal)
-            this._mediaTotal.text = Format.duration(length / 1000);
-    }
-
-    _seekFromEvent(event, commit = true) {
-        const player = this._activePhonePlayer();
-        const length = Number(player?.lengthUs) || 0;
-        if (!player || length <= 0)
-            return Clutter.EVENT_PROPAGATE;
-        const [stageX] = event.get_coords();
-        const [, localX] = this._mediaProgress.transform_stage_point(stageX, 0);
-        const width = this._mediaProgress.get_width() || 1;
-        const fraction = Math.max(0, Math.min(1, localX / width));
-        const target = Math.round(fraction * length);
-        this._seeking = true;
-        this._seekPreviewUs = target;
-        this._mediaProgressFill.set_width(Math.round(width * fraction));
-        if (commit) {
-            this._gsconnect.seekMedia(player.busName, target);
-            this._seekPreviewUs = null;
-        }
-        return Clutter.EVENT_STOP;
-    }
 
     _buildClipboardCard() {
         this._utilityCard = new St.BoxLayout({
@@ -1105,6 +1004,7 @@ class GSConnectPage extends Page {
         if (bodyText) {
             const body = label(bodyText, 'isle-phone-notif-body', {x_expand: true});
             body.clutter_text.line_wrap = true;
+            body.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
             body.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             card.add_child(body);
         }

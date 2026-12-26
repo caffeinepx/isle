@@ -185,11 +185,17 @@ export function computeExtraHeight({
     showNotifications = true,
 } = {}) {
     const base = Math.max(0, Math.min(280, Math.round(Number(userExtraHeight) || 0)));
-    if (showNotifications || (showClipboard && showShare))
-        return base;
-    if (showClipboard || showShare)
-        return Math.min(base, 80);
-    return Math.min(base, 20);
+    // The open page is PAGE_HEIGHT (150) plus this extra. At the default island width the
+    // command bar, media card and Clipboard/Quick Share card need about 240 extra px,
+    // otherwise the bottom row is clipped. A lower slider still gets that floor.
+    let floor = 150;
+    if (showClipboard && showShare)
+        floor = 240;
+    else if (showClipboard || showShare)
+        floor = 180;
+    if (showNotifications)
+        floor = Math.max(floor, showClipboard && showShare ? 220 : floor);
+    return Math.max(base, floor);
 }
 
 /** Whether a session bus name is a GSConnect remote phone MPRIS player. */

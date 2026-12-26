@@ -124,10 +124,11 @@ test('buildDeviceActionSpec builds app-level device wrapper parameters', () => {
 });
 
 test('computeExtraHeight compacts when optional modules are turned off', () => {
-    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: true, showShare: true, showNotifications: true}), 160);
-    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: true, showShare: false, showNotifications: false}), 80);
-    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: false, showShare: false, showNotifications: false}), 20);
-    assert.equal(computeExtraHeight({userExtraHeight: 0, showClipboard: true, showShare: true, showNotifications: true}), 0);
+    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: true, showShare: true, showNotifications: true}), 240);
+    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: true, showShare: false, showNotifications: false}), 180);
+    assert.equal(computeExtraHeight({userExtraHeight: 160, showClipboard: false, showShare: false, showNotifications: false}), 160);
+    assert.equal(computeExtraHeight({userExtraHeight: 0, showClipboard: true, showShare: true, showNotifications: true}), 240);
+    assert.equal(computeExtraHeight({userExtraHeight: 260, showClipboard: true, showShare: true, showNotifications: true}), 260);
 });
 
 test('GSConnect MPRIS detection, metadata parsing, and active phone player selection', () => {

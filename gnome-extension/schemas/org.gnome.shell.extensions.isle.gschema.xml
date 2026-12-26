@@ -591,7 +591,7 @@
     </key>
     <key name="gsconnect-extra-height" type="i">
       <range min="0" max="280"/>
-      <default>160</default>
+      <default>240</default>
       <summary>Extra height for the Phone page</summary>
       <description>Additional height in pixels added to the island while viewing the Phone (GSConnect) page.</description>
     </key>
