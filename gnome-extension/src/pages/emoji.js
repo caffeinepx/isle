@@ -28,21 +28,6 @@ const TOAST_MS = 1600;
 const MAX_CACHE_FILES = 120;
 const LARGE_THRESHOLD_HEIGHT = 180;
 
-/** Stops vertical scroll events from bubbling to ExpandedView's page-flipper while keeping horizontal swipes. */
-function isolateVerticalScroll(scrollView) {
-    scrollView.connect('scroll-event', (_actor, event) => {
-        const dir = event.get_scroll_direction();
-        if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.DOWN)
-            return Clutter.EVENT_STOP;
-        if (dir === Clutter.ScrollDirection.SMOOTH) {
-            const [dx, dy] = event.get_scroll_delta();
-            if (Math.abs(dy) >= Math.abs(dx))
-                return Clutter.EVENT_STOP;
-        }
-        return Clutter.EVENT_PROPAGATE;
-    });
-}
-
 /** Sanitizes a Giphy id into a safe cache filename. */
 function safeCacheName(id) {
     return String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -53,7 +38,8 @@ class EmojiPage extends Page {
     _init(daemon, settings, size) {
         super._init(daemon, {
             style_class: 'isle-page isle-emoji-page',
-            ...VERTICAL,
+            // Page is an St.Widget, which has no orientation; a vertical box lays the bar and body out in a column.
+            layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
             ...size,
         });
         this.name = 'emoji';
@@ -319,7 +305,6 @@ class EmojiPage extends Page {
             y_expand: true,
         });
         this._emojiScroll.set_child(this._emojiGrid);
-        isolateVerticalScroll(this._emojiScroll);
         pane.add_child(this._emojiScroll);
 
         return pane;
@@ -407,7 +392,6 @@ class EmojiPage extends Page {
             y_expand: true,
         });
         this._gifScroll.set_child(this._gifGrid);
-        isolateVerticalScroll(this._gifScroll);
         pane.add_child(this._gifScroll);
 
         return pane;
