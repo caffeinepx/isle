@@ -54,6 +54,7 @@ import {TasksPage} from './pages/tasks.js';
 import {TimerPage} from './pages/timer.js';
 import {UsagePage} from './pages/usage.js';
 import {SystemPage} from './pages/system.js';
+import {EmojiPage} from './pages/emoji.js';
 import {WeatherPage} from './pages/weather.js';
 import {ReminderWatcher} from './reminders.js';
 import * as Theme from './theme.js';
@@ -167,7 +168,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'apps',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'emoji', 'apps',
     'devices', 'usage', 'system'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -503,6 +504,7 @@ export class Controller {
             () => new ShelfPage(this._daemon, this._clipboard, this._settings, size),
             () => new CalendarPage(this._daemon, this._settings, size),
             () => new WeatherPage(this._daemon, this._settings, size),
+            () => new EmojiPage(this._daemon, this._settings, size),
             () => new AppsPage(this._daemon, this._appUsage, size),
             () => new DevicesPage(this._daemon, this._settings, size),
             () => new UsagePage(this._daemon, this._settings, size),
@@ -2643,6 +2645,9 @@ export class Controller {
             return;
         this._cancel('collapse');
         this._setKeyboard(false);
+        const focus = global.stage.get_key_focus();
+        if (focus && this._island?.contains(focus))
+            global.stage.set_key_focus(null);
         // Once closed and settled, what changed meanwhile is laid out for next time (see `_warmUp`); the
         // alert and voice views keep their layout, unless the theme changed.
         this._later('warm', paced(WARM_AFTER_CLOSE_MS), () => this._warmUp(!this._viewsWarm));
@@ -2778,6 +2783,10 @@ export class Controller {
 
     /** Grabs the keyboard for typing into the island (e.g. a new task). */
     _setKeyboard(wanted) {
+        // A field can regain focus while the island is closing, or after it has closed.
+        // Taking the modal then leaves the keyboard grabbed with nothing on screen to release it.
+        if (wanted && !this._expandWanted && !this._voiceOpen)
+            return;
         if (wanted && !this._keyboardGrab) {
             const grab = Main.pushModal(this._island, {actionMode: Shell.ActionMode.POPUP});
             // Another grab (a menu, a dialog) may hold the keyboard already.
