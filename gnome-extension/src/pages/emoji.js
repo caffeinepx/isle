@@ -185,6 +185,8 @@ class EmojiPage extends Page {
 
     onDeactivate() {
         this.emit('request-keyboard', false);
+        if (this._search?.clutter_text?.has_key_focus())
+            global.stage.set_key_focus(null);
         this._tonePopover.hide();
         this._resetSearchAndGifs();
     }
@@ -228,9 +230,13 @@ class EmojiPage extends Page {
         const clutterText = this._search.clutter_text;
         clutterText.connect('key-focus-in', () => {
             this._tonePopover.hide();
-            this.emit('request-keyboard', true);
+            if (this.active)
+                this.emit('request-keyboard', true);
         });
-        clutterText.connect('key-focus-out', () => this.emit('request-keyboard', false));
+        clutterText.connect('key-focus-out', () => {
+            if (!this.active)
+                this.emit('request-keyboard', false);
+        });
         clutterText.connect('text-changed', () => this._onSearchChanged());
         clutterText.connect('activate', () => {
             if (this._mode === 'gifs') {
@@ -788,7 +794,7 @@ class EmojiPage extends Page {
             icon_size: iconSize(12),
         });
         const favBtn = pressable(new St.Button({
-            style_class: isFav ? 'isle-gif-icon-btn isle-gif-fav-active' : 'isle-gif-icon-btn',
+            style_class: isFav ? 'isle-gif-icon-btn isle-gif-fav isle-gif-fav-active' : 'isle-gif-icon-btn isle-gif-fav',
             child: favIcon,
             accessible_name: 'Favorite GIF',
             can_focus: true,

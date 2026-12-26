@@ -350,7 +350,7 @@ export default class IslePreferences extends ExtensionPreferences {
         ]));
         page.add(weather);
         const emoji = new Adw.PreferencesGroup({
-            title: 'Emoji & GIFs',
+            title: 'Emoji &amp; GIFs',
             description: 'Expand the island height for browsing emojis and GIFs, and add your own Giphy API key from developers.giphy.com.',
         });
         emoji.add(emojiHeightRow(settings));

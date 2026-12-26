@@ -2645,6 +2645,9 @@ export class Controller {
             return;
         this._cancel('collapse');
         this._setKeyboard(false);
+        const focus = global.stage.get_key_focus();
+        if (focus && this._island?.contains(focus))
+            global.stage.set_key_focus(null);
         // Once closed and settled, what changed meanwhile is laid out for next time (see `_warmUp`); the
         // alert and voice views keep their layout, unless the theme changed.
         this._later('warm', paced(WARM_AFTER_CLOSE_MS), () => this._warmUp(!this._viewsWarm));
@@ -2780,6 +2783,10 @@ export class Controller {
 
     /** Grabs the keyboard for typing into the island (e.g. a new task). */
     _setKeyboard(wanted) {
+        // A field can regain focus while the island is closing, or after it has closed.
+        // Taking the modal then leaves the keyboard grabbed with nothing on screen to release it.
+        if (wanted && !this._expandWanted && !this._voiceOpen)
+            return;
         if (wanted && !this._keyboardGrab) {
             const grab = Main.pushModal(this._island, {actionMode: Shell.ActionMode.POPUP});
             // Another grab (a menu, a dialog) may hold the keyboard already.

@@ -2919,7 +2919,7 @@
   transition-duration: 100ms;
 }
 .isle-gif-icon-btn:hover, .isle-gif-icon-btn:focus { background-color: rgba(44, 44, 48, 0.92); }
-.isle-gif-fav-active { color: #ffd60a; }
+.isle-gif-icon-btn.isle-gif-fav, .isle-gif-icon-btn.isle-gif-fav-active { color: #F5C542; }
 .isle-gif-credit {
   padding: 4px 0 2px;
   text-align: center;
