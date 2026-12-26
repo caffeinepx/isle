@@ -29,6 +29,7 @@ Expect conflicts in `theme.js`, `controller.js` (`_syncTheme` and the settings w
 bar's colour), `prefs.js` (the Appearance group), `expanded.js` (scrolling), `stylesheet.css` and the gschema.
 Auto-merged code can break too, even with no conflict. After each merge, grep the upstream diff for hard-coded page
 lists and for keys this branch removed. Then drop the upstream features listed under "Removed from upstream".
+- On an upstream merge, keep this branch's `README.md` and `docs/personal/`. Do not take upstream's README over the fork showcase.
 
 Notes:
 - Node 26 rejects CI's `--experimental-default-type=module` flag. Use the plain `node --test` command above.
