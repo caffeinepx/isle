@@ -97,6 +97,20 @@ Notes:
 - Favorite GIFs persist in `~/.local/share/isle/favorite-gifs.json`. Never commit a Giphy API key; the schema default stays empty.
 - Keyboard and notification fixes in `controller.js`: do not take the keyboard modal unless the island is expanded or the voice assistant is open, and drop key focus inside the island when it closes. The Emoji search does not release the keyboard on a transient focus-out while the page is active, so an incoming notification does not collapse the open island into a notification peek or leave the grab stuck.
 - When upstream adds a new list of page names, add `emoji` to it.
+
+### GSConnect Phone Dashboard page (`gsconnect`, tab label `Phone`)
+- `src/pages/gsconnect.js`, `src/gsconnect.js` (soft-dependency D-Bus client for GSConnect 74 + `org.mpris.MediaPlayer2.GSConnect.*` watcher), `src/gsconnectRules.js`, and `tests/extension/gsconnect.test.js`. Leave upstream’s unused `src/pages/phone.js` (`call` tab) untouched.
+- Registered everywhere a page list exists:
+  - `src/pageOrder.js`: `DEFAULT_ORDER`, with `gsconnect` after `emoji`. Keep `tests/extension/pageOrder.test.js` and `tests/extension/homeRules.test.js` in step.
+  - `expanded.js`: `TABS.gsconnect` (`isle-smartphone` / `isle-smartphone-fill`).
+  - `controller.js`: `_pageMakers()`, `SHORTCUT_PAGES`, `GSConnectClient` lifecycle, and `SetSeparatePhoneMedia` sync.
+  - `textSize.js`, `prefs.js` (`PAGES` + `Phone (GSConnect)` group), and the gschema (`shortcut-gsconnect`, `gsconnect-route-notifications`, `gsconnect-separate-media`, `gsconnect-show-media`, `gsconnect-show-clipboard`, `gsconnect-show-share`, `gsconnect-show-notifications`, `gsconnect-extra-height`, `gsconnect-left-split`).
+- Custom icons in `icons/`: `isle-smartphone*.svg`, `isle-phone-hero.svg`, `isle-phone-ring*.svg`, `isle-phone-ping*.svg`, `isle-phone-sms*.svg`, `isle-phone-files*.svg`, `isle-phone-clipboard.svg`, `isle-share-file.svg`, `isle-status-connected.svg`, `isle-status-offline.svg`, `isle-phone-battery*.svg`.
+- Notification & media separation:
+  - `src/notifications.js` keeps GSConnect device notifications out of Isle’s system Notifications tab while still emitting the normal heads-up island peek (which opens the Phone page).
+  - `crates/isle-daemon/src/media/mod.rs` and `mpris.rs` exclude `org.mpris.MediaPlayer2.GSConnect.*` from system Media when `gsconnect-separate-media` is true; `src/compact.js` still feeds playing phone media into the collapsed top pill using Isle’s compact media settings when system media is not playing.
+- When upstream adds a new list of page names, add `gsconnect` to it.
+
 ### Lyrics from four sources (daemon + extension)
 - `crates/isle-daemon/src/media/lyrics/`: `mod.rs` plus `unison.rs`, `lrcred.rs`, `lrclib.rs` and `kugou.rs`, tried
   in that order. They replace upstream's single `media/lyrics.rs`. TTML parsing lives in `crates/isle-core/src/ttml.rs`.
