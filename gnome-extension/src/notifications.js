@@ -148,7 +148,8 @@ export class NotificationCenter extends Signals.EventEmitter {
             }),
             source.connect('notification-removed', () => this.emit('changed')),
             source.connect('notification-request-banner', (_source, notification) => {
-                if (!this._standsInFor(source, notification) && !this._isRoutedToPhone(source, notification))
+                // Phone notifications routed to the Phone page still get Isle's heads-up peek.
+                if (!this._standsInFor(source, notification))
                     this._onBannerRequest(notification);
             }),
         ];

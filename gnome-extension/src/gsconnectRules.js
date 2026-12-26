@@ -211,3 +211,13 @@ export function pickActivePhonePlayer(players, preferredBus = '') {
     }
     return active.find(p => p.status === 'Playing') ?? active[0];
 }
+
+/** Whether a GVfs mount URI is a GSConnect phone SFTP mount (ports 1739–1764). */
+export function isPhoneSftpUri(uri) {
+    const raw = String(uri ?? '');
+    const match = /^sftp:\/\/[^/]+:(\d+)(?:\/|$)/i.exec(raw);
+    if (!match)
+        return false;
+    const port = Number(match[1]);
+    return port >= 1739 && port <= 1764;
+}

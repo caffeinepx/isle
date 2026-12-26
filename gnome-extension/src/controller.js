@@ -55,6 +55,7 @@ import {TimerPage} from './pages/timer.js';
 import {UsagePage} from './pages/usage.js';
 import {SystemPage} from './pages/system.js';
 import {GSConnectClient} from './gsconnect.js';
+import {shouldRouteNotification} from './gsconnectRules.js';
 import {EmojiPage} from './pages/emoji.js';
 import {GSConnectPage} from './pages/gsconnect.js';
 import {WeatherPage} from './pages/weather.js';
@@ -965,14 +966,29 @@ export class Controller {
 
         // GNOME's notifications appear in the island instead of as banners.
         const notifications = this._notifications;
-        const alertFor = notification => Alerts.notification(notification,
-            notification.urgency === MessageTray.Urgency.CRITICAL, this._settings.get_int('notification-seconds'), {
-                // Its sound as it comes; read once someone is there to see it (see `_timeAlert`).
-                onShown: () => notification.playSound(),
-                onSeen: () => notifications.acknowledge(notification),
-                // Taken back by its app: it goes from the island too.
-                onWithdrawn: key => !this._destroying && this._withdrawAlert(key),
-            }, this._sharing);
+        const alertFor = notification => {
+            const alert = Alerts.notification(notification,
+                notification.urgency === MessageTray.Urgency.CRITICAL, this._settings.get_int('notification-seconds'), {
+                    // Its sound as it comes; read once someone is there to see it (see `_timeAlert`).
+                    onShown: () => notification.playSound(),
+                    onSeen: () => notifications.acknowledge(notification),
+                    // Taken back by its app: it goes from the island too.
+                    onWithdrawn: key => !this._destroying && this._withdrawAlert(key),
+                }, this._sharing);
+            const source = notification.source;
+            const app = source?.policy?.id ?? source?.app?.get_id?.()?.replace(/\.desktop$/, '') ?? '';
+            if (shouldRouteNotification(app, notification.id ?? '', this._settings.get_boolean('gsconnect-route-notifications'))) {
+                alert.page = 'gsconnect';
+                const fresh = alert.fresh;
+                alert.fresh = sharedNow => {
+                    const next = fresh(sharedNow);
+                    if (next)
+                        next.page = 'gsconnect';
+                    return next;
+                };
+            }
+            return alert;
+        };
         notifications.connect('banner', (_center, notification) => this._post(alertFor(notification)));
         // Its text changed while unread: its alert, on screen or waiting, says the new one (without sounding again).
         notifications.connect('updated', (_center, notification) => {

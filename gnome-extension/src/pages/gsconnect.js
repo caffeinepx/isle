@@ -17,6 +17,7 @@ import {
     formatBatteryChip,
     parseNotificationId,
     hasActivePhoneMedia,
+    isPhoneSftpUri,
     pickActiveDevice,
     pickActivePhonePlayer,
     replyKindForNotification,
@@ -150,7 +151,7 @@ class GSConnectPage extends Page {
                     return GLib.SOURCE_REMOVE;
                 }
                 this._refreshMedia();
-        this._refreshNotifications();
+                this._refreshNotifications();
                 return GLib.SOURCE_CONTINUE;
             });
         }
@@ -256,7 +257,7 @@ class GSConnectPage extends Page {
                 if (this._runAction('sms'))
                     this.emit('request-close');
             }),
-            mount: this._makeActionPill('Files', () => this._runAction('mount', null, null, 'Mounting files')),
+            mount: this._makeActionPill('Files', () => this._openFiles()),
         };
         for (const btn of Object.values(this._actionButtons))
             this._quickRow.add_child(btn);
@@ -552,6 +553,84 @@ class GSConnectPage extends Page {
         return Boolean(device?.connected && device.actions.get(name)?.enabled);
     }
 
+
+    /** Mounts the phone if needed, then opens its storage in the file manager. */
+    _openFiles() {
+        const device = this._activeDevice();
+        if (!device?.connected)
+            return;
+        const existing = this._phoneMountUri();
+        if (existing) {
+            this._launchFiles(existing);
+            return;
+        }
+        if (!this._hasAction(device, 'mount'))
+            return;
+        this._gsconnect.activateAction(device.id, 'mount');
+        this._showToast('Mounting files');
+        this._waitForMount();
+    }
+
+    _phoneMountUri() {
+        try {
+            for (const mount of Gio.VolumeMonitor.get().get_mounts()) {
+                const uri = mount.get_root().get_uri();
+                if (isPhoneSftpUri(uri))
+                    return uri;
+            }
+        } catch (e) {
+            console.warn(`Isle: could not list mounts: ${e.message}`);
+        }
+        return null;
+    }
+
+    _waitForMount() {
+        this._stopMountWait();
+        this._mountMonitor = Gio.VolumeMonitor.get();
+        this._mountWatch = this._mountMonitor.connect('mount-added', (_monitor, mount) => {
+            const uri = mount.get_root().get_uri();
+            if (!isPhoneSftpUri(uri))
+                return;
+            this._stopMountWait();
+            this._launchFiles(uri);
+        });
+        this._mountTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 12, () => {
+            this._mountTimer = 0;
+            const uri = this._phoneMountUri();
+            this._stopMountWait();
+            if (uri)
+                this._launchFiles(uri);
+            else if (!this._destroyed)
+                this._showToast('Could not open phone files');
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _stopMountWait() {
+        if (this._mountWatch && this._mountMonitor) {
+            this._mountMonitor.disconnect(this._mountWatch);
+            this._mountWatch = 0;
+        }
+        if (this._mountTimer) {
+            GLib.source_remove(this._mountTimer);
+            this._mountTimer = 0;
+        }
+    }
+
+    _launchFiles(uri) {
+        Gio.AppInfo.launch_default_for_uri_async(uri, null, null, (_source, res) => {
+            try {
+                Gio.AppInfo.launch_default_for_uri_finish(res);
+                if (!this._destroyed)
+                    this.emit('request-close');
+            } catch (e) {
+                console.warn(`Isle: could not open phone files: ${e.message}`);
+                if (!this._destroyed)
+                    this._showToast('Could not open phone files');
+            }
+        });
+    }
+
     _runAction(name, paramType = null, paramValue = null, toast = '', onClip = false) {
         const device = this._activeDevice();
         if (!this._hasAction(device, name))
@@ -655,6 +734,7 @@ class GSConnectPage extends Page {
         else
             this._left.add_style_class_name('isle-phone-left-full');
 
+        this._refreshMedia();
         this._refreshNotifications();
     }
 
@@ -843,6 +923,7 @@ class GSConnectPage extends Page {
             GLib.source_remove(this._agoTimer);
             this._agoTimer = 0;
         }
+        this._stopMountWait();
         this._gsconnect.disconnectObject(this);
         this._center.disconnectObject(this);
         this._settings.disconnectObject(this);

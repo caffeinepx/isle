@@ -12,6 +12,7 @@ import {
     formatBatteryChip,
     hasActivePhoneMedia,
     isGSConnectMprisName,
+    isPhoneSftpUri,
     isPhoneNotification,
     parseBatteryState,
     parseConnectivityState,
@@ -152,4 +153,16 @@ test('GSConnect MPRIS detection, metadata parsing, and active phone player selec
     assert.equal(pickActivePhonePlayer([idle]), null);
     assert.equal(pickActivePhonePlayer([idle, paused, playing]).busName, 'b2');
     assert.equal(pickActivePhonePlayer([idle, paused, playing], 'b1').busName, 'b1');
+});
+
+test('phone SFTP mount URIs are recognized on GSConnect ports only', () => {
+    assert.equal(isPhoneSftpUri('sftp://192.168.68.63:1739/'), true);
+    assert.equal(isPhoneSftpUri('sftp://192.168.68.63:1764/storage/'), true);
+    assert.equal(isPhoneSftpUri('sftp://192.168.68.63:22/'), false);
+    assert.equal(isPhoneSftpUri('file:///home/latte'), false);
+});
+
+test('a stopped phone player with a track still counts as phone media', () => {
+    assert.equal(hasActivePhoneMedia({status: 'Stopped', title: 'Виртуальная любовь'}), true);
+    assert.equal(hasActivePhoneMedia({status: 'Stopped', title: ''}), false);
 });
