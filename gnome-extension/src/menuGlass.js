@@ -38,8 +38,8 @@ export class MenuGlass {
         for (const node of [this._pointer, this._pointer.bin, box])
             for (const change of ['allocation', 'x', 'y', 'mapped'])
                 signal(node, 'notify::' + change, queue);
-        for (const key of ['glass-tint', 'island-theme'])
-            signal(this._controller._settings, 'changed::' + key, queue);
+        signal(this._controller._settings, 'changed::island-theme', queue);
+        signal(this._controller._settings, 'changed::follow-blur-my-shell', queue);
         queue();
     }
 

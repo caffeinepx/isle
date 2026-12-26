@@ -63,6 +63,11 @@ export class IslandGlass {
         return Boolean(this._glass);
     }
 
+    /** The glass actor under the island, or null while glass is off. */
+    get actor() {
+        return this._glass;
+    }
+
     destroy() {
         this._detach();
         this._island = null;

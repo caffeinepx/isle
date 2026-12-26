@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
 import {BarBackdrop} from './barBackdrop.js';
 import {alongTop, centreRoom} from './barRules.js';
 import {clutterBackend, uiScale} from './compat.js';
-import * as Format from './format.js';
 import {normalized, restyle} from './panelStyle.js';
 import * as Theme from './theme.js';
 import {sendSuperV, watchRecorder} from './shortcutRecorder.js';
-import {watchClock} from './wallClock.js';
 
 // The bar's colour (glass 0% to black 100%) is a declaration in its inline style, which other extensions write
 // too: Isle edits only its own (panelStyle.js) and puts it back if another extension takes it out.
@@ -39,13 +35,8 @@ const LARGE_BAR_CLASS = 'isle-large-bar';
 /** The space left below the island inside the bar (Settings): the island is this much shorter, the bar
  * keeps its height, so its other buttons stay centred (#14). */
 const GAP_PX = 4;
-/** The primary (usually left) mouse button, as Clutter numbers it. */
+/** The primary (usually left) mouse button. */
 const PRIMARY_BUTTON = 1;
-/** Isle's own clock in the bar (Settings → Clock in the top bar): its role among the bar's items, Isle's alone. */
-const BAR_CLOCK_ROLE = 'isle-clock';
-/** What the bar's clock shows (Settings → Top bar clock shows), before the time: nothing, the day, or the date;
- * 'date-only' is the date with no time after it, the island's own clock having it. */
-const BAR_CLOCK_DAY = {time: null, day: '%a', date: '%a %-d %b', 'date-only': '%a %-d %b'};
 /** A window whose top is this close below the bar (in px) reaches it: maximized, tiled or moved up there. */
 export const REACH_PX = 5;
 /** Looked again once a window's animation is over (minimizing, closing), as some signals come as it starts. */
@@ -81,9 +72,6 @@ export class TopBar extends Signals.EventEmitter {
                 // Only black all the way changes where the island sits; the shades between just restyle the bar.
                 this._syncBlend();
             })),
-            settings.connect('changed::top-bar-clock', () => this._syncBarClock({again: true})),
-            // The 12/24-hour setting reaches it as every clock of Isle's (`refreshClocks`).
-            settings.connect('changed::top-bar-clock-shows', () => this._tickBarClock()),
             settings.connect('changed::top-bar-black-with-windows', () => this._syncWindowWatch()),
             settings.connect('changed::top-bar-dark-text', () => this._syncBackdrop()),
             settings.connect('changed::standalone-island', () => this._applyStyle()),
@@ -164,8 +152,6 @@ export class TopBar extends Signals.EventEmitter {
         // GNOME's calendar shortcut (Super+V, Super+M) always opens the island, on the page Settings say (`superV`); it
         // used to fall to GNOME's menu, which never opened for the hidden clock (#50).
         this._takeToggle();
-        this._barClock = null;
-        this._syncBarClock();
         // While Settings waits for a shortcut, Super+V goes to it (GNOME's grab keeps it from the window itself).
         this._recording = false;
         this._unwatchRecorder = watchRecorder(waiting => (this._recording = waiting));
@@ -437,11 +423,6 @@ export class TopBar extends Signals.EventEmitter {
         return this._reserved;
     }
 
-    /** Whether Isle's own clock shows in the bar now. */
-    get barClockShown() {
-        return Boolean(this._barClock?.container.visible);
-    }
-
     /** Keeps the top bar's centre clear for the island, `footprint` px wide with its shoulders: GNOME's clock there
      * takes that room, or Isle's spacer once another extension moved the clock away. */
     reserveWidth(footprint) {
@@ -450,7 +431,6 @@ export class TopBar extends Signals.EventEmitter {
             return;
         this._reserved = span;
         this._syncReserved();
-        this._fitLater();
         this.emit('reserved-changed');
     }
 
@@ -486,8 +466,6 @@ export class TopBar extends Signals.EventEmitter {
     set clockShown(shown) {
         this._clockShown = shown;
         this._syncDateMenu();
-        // One clock in the bar: GNOME's, while it shows in the island's place.
-        this._syncBarClock();
     }
 
     /** Whether GNOME's clock shows: while the island is on another display, or where another extension moved it. */
@@ -539,120 +517,6 @@ export class TopBar extends Signals.EventEmitter {
         // The island on another display: no room to keep in this bar's centre.
         else if (this._clockShown)
             this._spacer?.set_width(0);
-    }
-
-    /** Isle's own clock in the bar where Settings put it (#62), left or right, after what is there already: an item
-     * of Isle's own, never another's moved. None while GNOME's own clock shows in the island's place. */
-    _syncBarClock({again = false} = {}) {
-        const side = this._settings.get_string('top-bar-clock');
-        const wanted = side !== 'off' && !this._clockShown;
-        if (this._barClock && (!wanted || again)) {
-            this._barClock.destroy();
-            this._barClock = null;
-        }
-        if (!wanted || this._barClock) {
-            this._tellClock();
-            return;
-        }
-        const button = new PanelMenu.Button(0.5, 'Isle clock', true);
-        button.add_style_class_name('isle-bar-clock');
-        button.accessible_name = 'Calendar';
-        this._barClockLabel = new St.Label({style_class: 'isle-bar-clock-label', y_align: Clutter.ActorAlign.CENTER});
-        button.add_child(this._barClockLabel);
-        // On the press: with the island open and holding the keyboard, the press goes to it and closes it (see the
-        // controller's `_setKeyboard`), so a click here closes it rather than opening it again on the release.
-        button.connect('button-press-event', (_actor, event) => {
-            if (event.get_button() !== PRIMARY_BUTTON)
-                return Clutter.EVENT_PROPAGATE;
-            this._openCalendar();
-            return Clutter.EVENT_STOP;
-        });
-        button.connect('touch-event', (_actor, event) => {
-            if (event.type() !== Clutter.EventType.TOUCH_BEGIN)
-                return Clutter.EVENT_PROPAGATE;
-            this._openCalendar();
-            return Clutter.EVENT_STOP;
-        });
-        const stop = watchClock(() => this._tickBarClock());
-        // At the end of its side: right of the system menu, or of the left side's items.
-        const box = side === 'left' ? Main.panel._leftBox : Main.panel._rightBox;
-        // Its side's items laid out anew (one added, gone, wider): whether it still fits is looked at again.
-        const fit = () => this._fitLater();
-        const watched = [box.connect('notify::allocation', fit), Main.panel.connect('notify::width', fit)];
-        button.connect('destroy', () => {
-            stop();
-            box.disconnect(watched[0]);
-            Main.panel.disconnect(watched[1]);
-            if (this._barClock === button)
-                this._barClock = null;
-        });
-        this._barClock = button;
-        Main.panel.addToStatusArea(BAR_CLOCK_ROLE, button, box.get_n_children(), side);
-        this._tickBarClock();
-        this._fitLater();
-        this._tellClock();
-    }
-
-    /** Looks at whether the bar's clock fits once the bar is laid out (not while it is being laid out). On idle,
-     * not before the next frame: a hidden clock's new text draws none, and the screen may have nothing else to draw. */
-    _fitLater() {
-        if (this._fitting)
-            return;
-        this._fitting = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            this._fitting = 0;
-            this._fitBarClock();
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    /** Isle's clock is the extra on its side: it shows only while that side has room for it beside what the other
-     * items need, never pushing them (or itself) over the island. */
-    _fitBarClock() {
-        const clock = this._barClock?.container;
-        const box = clock?.get_parent();
-        if (!box)
-            return;
-        const [, centre] = Main.panel._centerBox.get_preferred_width(-1);
-        // GNOME's half beside the centre, or what the island leaves beside it, centred on the display, whichever is less.
-        const room = Math.max(0, Math.min(Main.panel.width - centre, Main.panel.width - Math.max(0, this._reserved)) / 2);
-        const [, all] = box.get_preferred_width(-1);
-        const [, own] = clock.get_preferred_width(-1);
-        const others = all - (clock.visible ? own : 0);
-        const fits = others + own <= room;
-        if (clock.visible !== fits)
-            clock.visible = fits;
-        this._tellClock();
-    }
-
-    /** `clock-changed` as Isle's clock in the bar comes or goes: the island's own gives way to it (Settings). */
-    _tellClock() {
-        if (this.barClockShown === this._clockTold)
-            return;
-        this._clockTold = this.barClockShown;
-        this.emit('clock-changed');
-    }
-
-    /** The bar's clock as Settings say: "14:05", "Wed 14:05" or "Wed 18 Nov 14:05", 12-hour as the island's. */
-    _tickBarClock() {
-        if (!this._barClock)
-            return;
-        const now = GLib.DateTime.new_now_local();
-        const {time, meridiem} = Format.clockParts(now);
-        const shows = this._settings.get_string('top-bar-clock-shows');
-        const day = BAR_CLOCK_DAY[shows];
-        const clock = shows === 'date-only' ? null : time + (meridiem ? ` ${meridiem}` : '');
-        const text = [day && now.format(day), clock].filter(Boolean).join('  ');
-        if (text === this._barClockLabel.text)
-            return;
-        this._barClockLabel.text = text;
-        // Hidden for want of room, its side isn't laid out again as its text changes: looked at here instead.
-        this._fitLater();
-    }
-
-    /** The island's Calendar page, as Super+V opens it; its usual page with the Calendar left out. */
-    _openCalendar() {
-        const hidden = this._settings.get_strv('hidden-pages').includes('calendar');
-        this.emit('calendar-requested', hidden ? null : 'calendar');
     }
 
     /** Colour and style classes from the settings. */
@@ -785,14 +649,9 @@ export class TopBar extends Signals.EventEmitter {
         if (this._heightLater)
             global.compositor.get_laters().remove(this._heightLater);
         this._heightLater = 0;
-        if (this._fitting)
-            GLib.source_remove(this._fitting);
-        this._fitting = 0;
         if (this._barLater)
             GLib.source_remove(this._barLater);
         this._barLater = 0;
-        this._barClock?.destroy();
-        this._barClock = null;
         this._spacer?.destroy();
         this._spacer = null;
         this._clockShown = true;

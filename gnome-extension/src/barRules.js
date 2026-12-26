@@ -74,39 +74,3 @@ export function fitSigns(sizes, body, scale = 1) {
         bot: same ? sizes.bot : Math.round(sizes.bot * share * 2) / 2,
     };
 }
-
-/** How many of `widths` (the items of one side of the bar, the one to keep longest first) fit in `room`: an item
- * goes with every one after it, so what stays reads in order. */
-export function fitCount(widths, room) {
-    let [count, used] = [0, 0];
-    for (const width of widths) {
-        used += width;
-        if (used > room)
-            break;
-        count++;
-    }
-    return count;
-}
-
-/** Which of other extensions' items (`widths`, left to right) show in `room`, as `{from, to, hidden, pages}`: all
- * of them if they fit; else as many as fit beside a "+n" button `more` wide: the last ones (nearest the system's)
- * on `page` 0, and the ones before them a group at a time on each page after (a click on "+n"), round to the last
- * ones again, so every one of them can be reached. */
-export function overflowRange(widths, room, more, page = 0) {
-    const count = widths.length;
-    if (fitCount(widths, room) === count)
-        return {from: 0, to: count, hidden: 0, pages: 1};
-    const groups = [];
-    for (let to = count; to > 0;) {
-        const shown = fitCount(widths.slice(0, to).reverse(), room - more);
-        if (shown < 1)
-            break;
-        groups.push({from: to - shown, to});
-        to -= shown;
-    }
-    // No room even for one beside "+n", or one of them wider than the room: only what leads up to it can show.
-    if (!groups.length)
-        return {from: count, to: count, hidden: count, pages: 1};
-    const {from, to} = groups[page % groups.length];
-    return {from, to, hidden: count - (to - from), pages: groups.length};
-}

@@ -83,15 +83,14 @@ Isle on GNOME in its Crystal look; it starts out black (Settings → Island → 
   and Claude Code's and Codex's questions answered on the island.
 - **Optional pages:** time in each app, Bluetooth batteries, and CPU, GPU, memory and network.
 - **Your look:** a notch or a floating pill, black or the GNOME Shell theme’s colour, with liquid glass under it, on one display or all, opening as fast as you like.
-- **Optional on GNOME:** items and a clock in the top bar, a black or white bar, a dock, a blurred overview, Hide the
-  top bar, and a look that follows Blur My Shell.
+- **Optional on GNOME:** a black or white bar, Hide the top bar, and a look that follows Blur My Shell.
 
 | | GNOME | Windows |
 |---|---|---|
 | Looks | Black or GNOME Shell, with a Glass switch | Black, Glass |
 | Size | Standard or Large, and GNOME's Text Size | Follows Windows' display scale |
-| Top bar | GNOME's own, see-through; Isle's menu, app name, window menu, workspaces and clock can be added | Isle's own: the app in front, microphone, volume, network, battery and date. A click on one opens a card to change it |
-| Dock | Isle's dock, off at first | The taskbar stays as it is |
+| Top bar | GNOME's own, see-through, which Isle can colour or hide | Isle's own: the app in front, microphone, volume, network, battery and date. A click on one opens a card to change it |
+| Dock | GNOME's dash stays as it is | The taskbar stays as it is |
 | Assistant | Spoken or typed to; Claude Code, Codex, Grok, opencode, Pi or Antigravity | Typed to; Claude Code, Codex or Antigravity |
 | AI usage | Claude, ChatGPT, Grok, Antigravity, OpenCode Go, Qwen Code | Claude, ChatGPT, Antigravity |
 | System Monitor | CPU, GPU, memory, network | CPU, GPU, memory, disk, network |
@@ -224,7 +223,7 @@ If Isle's background service stops on GNOME, a warning shows in the closed islan
 
 ## Settings
 
-Click the gear in the open island. **Island** has its look, clock and behaviour; **Bar and Dock** (Top Bar on Windows)
+Click the gear in the open island. **Island** has its look, clock and behaviour; **Top Bar**
 what is beside it; **Pages** the tabs, Home's cards and shortcuts; **Alerts**, **Assistant** and **AI Usage** the rest;
 **About** updates, a bug report to copy, and resetting everything.
 

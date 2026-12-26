@@ -28,7 +28,7 @@ git push caffeinepx personal
 Expect conflicts in `theme.js`, `controller.js` (`_syncTheme` and the settings watches), `shell.js` (`_applyStyle` and the
 bar's colour), `prefs.js` (the Appearance group), `expanded.js` (scrolling), `stylesheet.css` and the gschema.
 Auto-merged code can break too, even with no conflict. After each merge, grep the upstream diff for hard-coded page
-lists and for keys this branch removed.
+lists and for keys this branch removed. Then drop the upstream features listed under "Removed from upstream".
 
 Notes:
 - Node 26 rejects CI's `--experimental-default-type=module` flag. Use the plain `node --test` command above.
@@ -63,14 +63,21 @@ Notes:
   adapter), `settings.js` (frozen values) and `diagnostics.js` (a stub). The copied files are excluded from eslint.
 - `island.js` uses `IslandGlass`, **not** upstream's `GlassBackdrop`/`ShapeMask`. Take `glass.js` from upstream
   wholesale (unused by the island, but harmless), and keep `island.js` on `IslandGlass`.
-- `theme.js` is this branch's: the clear glass tone is identity (no luminance band), there are no `blur` fields and
-  there is no `Theme.blur()`.
+- `island.js` keeps `lowestActor`: the liquid-glass sibling when that is under the island, else the island.
+  `controller.js` `_keepAbovePanel` uses it to put the top bar below the island. Without it the extension fails
+  to start. Upstream's `lowestActor` is the Blur My Shell popup blur; do not restore that path on the island.
+- `theme.js` is this branch's: the clear glass tone is identity (no luminance band). The island has no `blur` fields.
+  `Theme.blur()` is only Blur My Shell's followed blur for Quick Settings opened from the island.
 - Keys: `glass` (switch) and `glass-color-opacity` (slider, shell colour only). **Removed:** `glass-tint`,
   `glass-strength`, `glass-refraction`, `glass-top-bar`. Do not bring them back from upstream.
 - Glass is island-only: if upstream reintroduces glass or blur on the top bar, leave it out. `glass.js` clones
   `Main.panel`, not `panelBox`, because Blur my Shell's panel blur flickers when copied.
 - The separate Liquid Glass extension must stay off: its Isle hook hides the island's first child.
 - The glass outline follows the island: a notch with shoulders, or a pill round at all four corners.
+- With glass on, Home cards and System cards are a lighter pane of the same glass: a hairline and a see-through
+  fill. This holds when Appearance is GNOME Shell too. `isle-translucent` stays off in shell mode, because that
+  class forces Isle's whites; `controller.js` `_styleIsland` adds `isle-glass-cards` whenever glass is on, and
+  `stylesheet.css` paints those cards from that class. Keep both.
 
 ### Other
 - Sun/moon world clocks on the Calendar page.
@@ -85,6 +92,23 @@ Notes:
 - Because of these, the installed `isled` must be built from `personal`
   (`cargo build --release --locked -p isle-daemon`). Upstream's release binary or installer lacks them.
 - The gschema keeps this branch's `island-theme` migration text.
+
+## Removed from upstream
+
+These 1.9 features stay out of `personal`. A future merge from `origin/main` must drop them again, including their
+prefs rows, schema keys, controller wiring, CSS, tests, and source files if upstream reintroduces them.
+
+- **Isle's top bar (items and menus).** Isle's menu, app name, Window menu, workspaces, assistant sparkle, and Isle's
+  clock in the bar (`barItems.js`, `top-bar-items` and the per-item keys, `top-bar-clock`, `top-bar-clock-shows`,
+  `island-clock-with-bar`). GNOME's own top bar stays. Keep **Hide the top bar** (`standalone-island`) and the
+  existing top-bar colour and opacity settings (`top-bar-color`, `top-bar-tone`, `top-bar-opacity`, `top-bar-style`,
+  `top-bar-black-with-windows`, `top-bar-dark-text`). Keep the island and the island clock.
+- **Isle's dock.** Settings Dock group and the runtime dock (`dock.js`, `dockRules.js`, `dock-*` schema keys,
+  controller construction and destroy).
+- **Blur the overview's background.** `overview-blur`, `overviewBlur.js`, and its Settings row.
+
+`glass-tint` came back with those dock and bar-menu looks; keep it removed. Follow Blur My Shell and `menuGlass.js`
+stay for the top bar colour and Quick Settings opened from the island when the bar is hidden.
 
 ## Installing into a running session (danger)
 

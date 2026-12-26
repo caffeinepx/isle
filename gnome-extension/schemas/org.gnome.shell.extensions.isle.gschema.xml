@@ -61,27 +61,6 @@
       <summary>The clock in the closed island</summary>
       <description>Off, the closed island keeps its size with no clock in it, the room left empty; Isle shows no clock of its own elsewhere, so another extension's clock in the top bar has the bar to itself. The open island's header keeps its clock.</description>
     </key>
-    <key name="top-bar-clock" type="s">
-      <choices>
-        <choice value="off"/>
-        <choice value="left"/>
-        <choice value="right"/>
-      </choices>
-      <default>'off'</default>
-      <summary>Isle's clock in the top bar</summary>
-      <description>"off": none. "left" or "right": Isle's own clock at the end of that side of the top bar, after the items already there (it never moves another extension's); a click opens the island's Calendar page. It goes while GNOME's own clock shows in the island's place (the island on another display).</description>
-    </key>
-    <key name="top-bar-clock-shows" type="s">
-      <choices>
-        <choice value="time"/>
-        <choice value="day"/>
-        <choice value="date"/>
-        <choice value="date-only"/>
-      </choices>
-      <default>'date'</default>
-      <summary>What Isle's clock in the top bar shows</summary>
-      <description>"time": 20:40. "day": Wed 20:40. "date": Wed 18 Nov 20:40. "date-only": Wed 18 Nov, with no time (the island has it). The time 12- or 24-hour as clock-format says.</description>
-    </key>
     <key name="clock-format" type="s">
       <choices>
         <choice value="system"/>
@@ -100,12 +79,12 @@
       </choices>
       <default>'system'</default>
       <summary>Seconds on the island's clock</summary>
-      <description>system: as GNOME's own clock is set (Settings → System → Date &amp; Time → Seconds). show: 20:40:15, the clock then changing each second. hide: 20:40, the clock changing each minute. The top bar's clock follows it too.</description>
+      <description>system: as GNOME's own clock is set (Settings → System → Date &amp; Time → Seconds). show: 20:40:15, the clock then changing each second. hide: 20:40, the clock changing each minute.</description>
     </key>
     <key name="clock-meridiem" type="b">
       <default>true</default>
       <summary>AM or PM beside a 12-hour clock</summary>
-      <description>Off, a 12-hour clock in the island and the top bar shows 8:40 alone, as Isle did before 1.5.3. Times in lists (events, alerts) keep AM or PM.</description>
+      <description>Off, a 12-hour clock in the island shows 8:40 alone, as Isle did before 1.5.3. Times in lists (events, alerts) keep AM or PM.</description>
     </key>
 
     <key name="appearance" type="s">
@@ -128,12 +107,6 @@
       <summary>Glass colour opacity</summary>
       <description>With Glass on and the GNOME Shell theme's colour: how much of that colour covers the glass, from 0 (only the blur and tint show) to 100 (the colour, solid). The tint does not change it.</description>
     </key>
-    <key name="glass-tint" type="i">
-      <range min="0" max="100"/>
-      <default>0</default>
-      <summary>Glass tint</summary>
-      <description>How dark a glass dock or bar menu is, from 0 (clear) to 100 (dark frosted glass). The island's own glass is the Glass switch.</description>
-    </key>
     <key name="top-bar-opacity" type="i">
       <range min="0" max="100"/>
       <default>0</default>
@@ -145,79 +118,10 @@
       <summary>Isle colours the top bar</summary>
       <description>On: the bar is as top-bar-opacity says, from glass to black, its text white. Off: Isle leaves its colour, transparency and text to the theme or another extension, and only sizes it round the island; the island grows out of a bar the theme draws black (GNOME's own), and hangs below any other as a notch.</description>
     </key>
-    <key name="dock" type="b">
-      <default>false</default>
-      <summary>Isle's dock</summary>
-      <description>GNOME's own dash (favourites, running apps, Show Apps, their order and menus) shown on the desktop in a rounded shape at the bottom of the main display. It steps aside in the overview, where GNOME's dash shows, and under a fullscreen window. Not shown beside another extension's dock (see dock-hidden-docks) nor while another extension's panel holds the top bar (see dock-blocked).</description>
-    </key>
-    <key name="dock-look" type="s">
-      <choices>
-        <choice value="black"/>
-        <choice value="glass"/>
-        <choice value="clear"/>
-        <choice value="crystal"/>
-        <choice value="color"/>
-      </choices>
-      <default>'black'</default>
-      <summary>The dock's look</summary>
-      <description>"black", "glass" (at dock-tint), "clear" (the island's Clear Glass), "crystal" or "color" (dock-color at dock-opacity). Not used while follow-blur-my-shell is on.</description>
-    </key>
-    <key name="dock-tint" type="i">
-      <range min="0" max="100"/>
-      <default>0</default>
-      <summary>The dock's glass tint</summary>
-      <description>With dock-look "glass": how dark the dock's glass is, from 0 (clear) to 100 (dark frosted glass), apart from the island's glass-tint.</description>
-    </key>
-    <key name="overview-blur" type="b">
-      <default>false</default>
-      <summary>Blur the overview's background</summary>
-      <description>Behind the overview (Activities), the wallpaper blurred in place of the plain grey. Left to Blur My Shell while that extension is on.</description>
-    </key>
-    <key name="dock-trash" type="b">
-      <default>true</default>
-      <summary>Trash in the dock</summary>
-      <description>The Trash at the end of Isle's dock, after a line: a click opens it in Files, and its icon shows whether anything is in it.</description>
-    </key>
-    <key name="dock-color" type="s">
-      <default>'#1c1c1e'</default>
-      <summary>The dock's colour</summary>
-      <description>With dock-look "color": the dock's colour, as #rrggbb. Anything else reads as black.</description>
-    </key>
-    <key name="dock-opacity" type="i">
-      <range min="0" max="100"/>
-      <default>100</default>
-      <summary>The dock's opacity</summary>
-      <description>With dock-look "color": how solid the colour is, in %. Under 100 what is behind the dock shows through it, blurred; at 0 it is clear glass.</description>
-    </key>
-    <key name="dock-magnify" type="b">
-      <default>true</default>
-      <summary>Lift the dock's icons under the pointer</summary>
-      <description>The icon under the pointer rises 4 px and is drawn 1.3 times its size, those beside it half as much, following the pointer; only while the pointer is over the dock. The dock itself keeps its length and place.</description>
-    </key>
-    <key name="dock-auto-hide" type="s">
-      <choices>
-        <choice value="off"/>
-        <choice value="overlap"/>
-        <choice value="always"/>
-      </choices>
-      <default>"off"</default>
-      <summary>When Isle's dock hides</summary>
-      <description>"off": never, and windows keep clear of it. "overlap": while a window lies over its place. "always": whenever the pointer is not on it. Hidden, it slides off the bottom of the screen, and a pointer resting on the edge there brings it back; it always shows in the overview.</description>
-    </key>
-    <key name="dock-hidden-docks" type="as">
-      <default>[]</default>
-      <summary>Other docks turned off for Isle's</summary>
-      <description>The uuids of other extensions' docks (Dash to Dock, Ubuntu Dock) the user agreed to hide while Isle's dock is on. Isle turns these extensions off while its dock shows and on again when its dock is turned off or Isle is turned off or removed. Written by Isle.</description>
-    </key>
-    <key name="dock-blocked" type="s">
-      <default>''</default>
-      <summary>Why the dock cannot show</summary>
-      <description>Written by Isle for its Settings window: "panel" while another extension's panel holds the top bar (Isle's dock then stays away), else empty.</description>
-    </key>
     <key name="follow-blur-my-shell" type="b">
       <default>false</default>
       <summary>Follow Blur My Shell</summary>
-      <description>On, while the Blur My Shell extension runs: the island, the menus of Isle's bar items and Isle's dock take the blur and colour of the pipeline Blur My Shell gives the top bar, and the top bar's colour is left to Blur My Shell; island-theme, glass-tint and the bar's colour settings are kept, not used. Blur My Shell turned off or removed turns this off, and those apply again.</description>
+      <description>On, while the Blur My Shell extension runs: Quick Settings opened from the island take the blur of the pipeline Blur My Shell gives the top bar, and the top bar's colour is left to Blur My Shell; the bar's colour settings are kept, not used. Blur My Shell turned off or removed turns this off, and those apply again.</description>
     </key>
     <key name="top-bar-tone" type="s">
       <choices>
@@ -227,36 +131,6 @@
       <default>'dark'</default>
       <summary>Whether the top bar is black or white at its opacity</summary>
       <description>"dark": black at top-bar-opacity, its text white. "light": white at that opacity, its text dark from 35% up (below it the wallpaper decides, as on glass); the island keeps its own look and never blends into it. Black all the same over the overview, and beside a window with top-bar-black-with-windows.</description>
-    </key>
-    <key name="top-bar-items" type="b">
-      <default>false</default>
-      <summary>Isle's items in the top bar</summary>
-      <description>Left of the island: Isle's menu, the focused app's name, a Window menu and the workspaces. Right of it: a line between other extensions' items and the system's, and the assistant. Each has its own switch (top-bar-menu, -app, -window, -workspaces, -assistant). No other item is moved or removed: GNOME's workspace button is hidden while Isle's shows, and other extensions' items with no room beside the island wait behind "+n". None while the bar is hidden, off the top of the screen, or within another extension's panel.</description>
-    </key>
-    <key name="top-bar-menu" type="b">
-      <default>true</default>
-      <summary>Isle's menu in the top bar</summary>
-    </key>
-    <key name="top-bar-app" type="b">
-      <default>true</default>
-      <summary>The focused app's name in the top bar</summary>
-    </key>
-    <key name="top-bar-window" type="b">
-      <default>true</default>
-      <summary>The Window menu in the top bar</summary>
-    </key>
-    <key name="top-bar-workspaces" type="b">
-      <default>true</default>
-      <summary>The workspaces in the top bar</summary>
-    </key>
-    <key name="top-bar-assistant" type="b">
-      <default>true</default>
-      <summary>The assistant's sparkle in the top bar</summary>
-    </key>
-    <key name="island-clock-with-bar" type="b">
-      <default>true</default>
-      <summary>The island's clock beside the top bar's</summary>
-      <description>On (the default), the closed island keeps its clock while Isle's own clock shows in the top bar: both show. Off, the island shows none then, so the time is there once. The island's clock is back whenever the bar's is not there (turned off, no room for it, the bar hidden).</description>
     </key>
     <key name="top-bar-black-with-windows" type="b">
       <default>false</default>

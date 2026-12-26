@@ -52,14 +52,13 @@ test('a followed look replaces the chosen one and gives it back; a light colour 
     Theme.setTheme('black');
     Theme.setFollowed(followedLook([{params: {radius: 30, brightness: 0.6, color: [0.1, 0.1, 0.1, 0.5]}}]));
     assert.equal(Theme.name(), 'followed');
-    // The island keeps its own black or glass; the dock and bar menus take the followed look.
+    // The island keeps its own black or glass; Quick Settings take the followed blur.
     assert.equal(Theme.translucent(), false);
     assert.deepEqual(Theme.fill(), [0, 0, 0, 1]);
     assert.equal(Theme.blur().radius, 30);
     assert.equal(Theme.blur().span, 0.6);
-    assert.deepEqual(Theme.lookOf('black').fill, [0.1, 0.1, 0.1, 0.5]);
-    Theme.setFollowed(followedLook([{params: {color: [1, 1, 1, 0.5]}}]));
-    assert.equal(Theme.lookOf('black').fill[3], 0.18);
+    Theme.setFollowed(followedLook([{params: {brightness: 0.9, color: [1, 1, 1, 0.5]}}]));
+    assert.equal(Theme.followedPale(), true);
     Theme.setFollowed(followedLook([{params: {radius: 0, brightness: 0}}]));
     assert.ok(Theme.blur().radius >= 1 && Theme.blur().span >= 0.2);
     Theme.setFollowed(null);

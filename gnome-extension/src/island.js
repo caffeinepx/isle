@@ -334,6 +334,14 @@ export const Island = GObject.registerClass({
         return this._hovered;
     }
 
+    /** The lowest of what draws the island among its siblings: the liquid glass under it, else itself. */
+    get lowestActor() {
+        const glass = this._glass?.actor;
+        if (glass && glass.get_parent() === this.get_parent())
+            return glass;
+        return this;
+    }
+
     /** Notifies `hovered` only on a change. */
     _setHovered(hovered) {
         if (hovered === this._hovered)

@@ -3,15 +3,15 @@
 Every setting of Isle, page by page, with what it is when Isle is first installed.
 
 - [Opening Settings](#opening-settings)
-- GNOME: [Island](#island) · [Bar and Dock](#bar-and-dock) · [Pages](#pages) · [Alerts](#alerts) ·
+- GNOME: [Island](#island) · [Top Bar](#top-bar) · [Pages](#pages) · [Alerts](#alerts) ·
   [Assistant](#assistant) · [AI Usage](#ai-usage) · [About](#about)
 - [How some of it works](#how-some-of-it-works): [Home](#how-home-is-laid-out),
   [full screen](#full-screen-and-sharing), [events and accounts](#calendar-events-and-accounts),
   [the lyrics' pin](#keeping-the-lyrics-open)
 - [Windows](#windows)
 
-**On GNOME, a fresh install is a black notch on a see-through top bar, and nothing else.** Isle's items and clock in
-the bar, its dock, the blurred overview, Hide the top bar and Follow Blur My Shell are all off until you turn them on.
+**On GNOME, a fresh install is a black notch on a see-through top bar, and nothing else.** Hide the top bar and Follow
+Blur My Shell are off until you turn them on.
 
 ## Opening Settings
 
@@ -70,37 +70,15 @@ The island also follows GNOME's Text Size (Settings → Accessibility), as far a
 | Display | With several displays: the main one, the one in use, or all | Main display |
 | Rest as | Where the auto-hidden island waits: out of sight, or a small tab at the top edge | Out of sight |
 
-## Bar and Dock
+## Top Bar
 
 GNOME only. The top bar keeps GNOME's height, type and spacing. As Isle comes, it only makes the bar see-through.
 
-### Top Bar
+### Hide
 
 | Setting | What it does | Default |
 |---|---|---|
 | Hide the top bar | Windows fill the display, and Quick Settings open from the island. Other indicators in the bar are hidden too | Off |
-| Isle's top bar | Turns on every item below and the clock at once, and gives the bar's menus the island's look | Off |
-
-### Items
-
-| Setting | What it does | Default |
-|---|---|---|
-| Show the items | Whether the five below show at all | Off |
-| Isle menu | Isle Settings, Lock, Suspend, Restart and Power Off | On |
-| App name | The app in use; click for its windows and Quit | On |
-| Window menu | Minimize, Maximize, Tile, Move to Workspace and Close | On |
-| Workspaces | A dot each: click or scroll to switch. Takes the place of GNOME's | On |
-| Assistant | A sparkle that opens the assistant | On |
-
-Other extensions' items stay theirs. Those with no room beside the island wait behind "+n".
-
-### Top Bar Clock
-
-| Setting | What it does | Default |
-|---|---|---|
-| Clock in the top bar | At the left or right end of the bar. A click opens the Calendar | Off |
-| Top bar clock shows | The time, the day and time, the date and time, or the date only | Date and time |
-| Keep the island's clock too | Off, the closed island shows no time while the bar does | On |
 
 ### Top Bar Colour
 
@@ -111,26 +89,6 @@ Other extensions' items stay theirs. Those with no room beside the island wait b
 | Opacity | From see-through glass (0%) to solid (100%) | 0% |
 | Black top bar beside windows | The bar turns black while a window reaches it | Off |
 | Dark text on a light wallpaper | The text and one-colour icons of a see-through bar turn dark over a light wallpaper | Off |
-
-### Dock
-
-| Setting | What it does | Default |
-|---|---|---|
-| Isle's dock | GNOME's dash at the bottom of the main display, with the same apps, order and menus. If Dash to Dock or Ubuntu Dock runs, Isle asks before turning it off, and turns it on again when Isle's dock goes | Off |
-| Look | Black, Glass, Clear Glass, Crystal, or a colour of your own | Black |
-| Glass | With the Glass look: from Clear to Dark, apart from the island's | Clear |
-| Colour, Opacity | With a colour of your own: which, and how solid | `#1c1c1e`, 100% |
-| Auto-hide | The dock slides off the screen when a window covers it (and comes back once none does), or always, and windows get its place. Rest the pointer on the bottom edge under it to bring it up over them; it goes again as the pointer leaves, and always shows in the overview | Off |
-| Magnify under the pointer | Icons grow as the pointer passes; the dock keeps its length | On |
-| Trash | At the end of the dock | On |
-
-Isle's dock does not show while another extension's panel has replaced the top bar.
-
-### Overview
-
-| Setting | What it does | Default |
-|---|---|---|
-| Blur the overview's background | Your wallpaper, blurred, behind Activities in place of plain grey. Left to Blur My Shell while that is on | Off |
 
 ## Pages
 

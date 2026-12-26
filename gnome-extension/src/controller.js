@@ -23,7 +23,6 @@ import {HAS_ACCENT, cssLength, displayScale, grabsKeyboard, inhibitScanout, isWa
 import {Daemon} from './daemon.js';
 import {BOTTOM_PADDING, ExpandedView, PAGE_HEIGHT} from './expanded.js';
 import {Island} from './island.js';
-import {BarItems} from './barItems.js';
 import {EdgeReveal, hidePanel} from './standalone.js';
 import {QuickSettingsLink} from './quickSettings.js';
 import {MirrorIsland} from './mirror.js';
@@ -59,8 +58,6 @@ import {WeatherPage} from './pages/weather.js';
 import {ReminderWatcher} from './reminders.js';
 import * as Theme from './theme.js';
 import {BmsFollow} from './bmsFollow.js';
-import {Dock} from './dock.js';
-import {OverviewBlur} from './overviewBlur.js';
 import {setCoversShown} from './widgets.js';
 import {GREETING, InstalledApps, UNDO_MS, VoiceView, stopUnit, actionTypes, aiSettings, openSetUp, openSignIn, runActions, signInHint, stopPending, voiceContext} from './voice.js';
 import {autoHide, fullscreenTakes, revealBand} from './visibilityRules.js';
@@ -368,11 +365,6 @@ export class Controller {
         // between this step and the last, and the island's open header must have it (it stayed 2 px short otherwise).
         for (const signal of ['height-changed', 'style-changed', 'moved'])
             this._topBar.connect(signal, () => this._updateGeometry());
-        this._barItems = new BarItems(this._settings, this._topBar, this);
-        this._dock = new Dock(this._settings, this._extension.uuid);
-        this._overviewBlur = new OverviewBlur(this._settings);
-        this._barItems.connect('settings-requested', () => this._openSettings());
-        this._barItems.connect('assistant-requested', () => this._onVoiceKey());
         this._shelf = this._expanded.pageNamed('shelf');
         this._shelfHelper = new ShelfHelper(this._island, this._shelf);
         this._syncDragDistance();
@@ -803,9 +795,7 @@ export class Controller {
             if (!this._settings.get_boolean('agent-asks-codex'))
                 this._takeBackAsks(alert => alert.agent === 'codex' && !alert.answered);
         }));
-        for (const key of ['island-clock', 'island-clock-with-bar'])
-            this._settingsChanged.push(this._settings.connect(`changed::${key}`, () => this._updateGeometry()));
-        this._topBar.connect('clock-changed', () => this._updateGeometry());
+        this._settingsChanged.push(this._settings.connect('changed::island-clock', () => this._updateGeometry()));
         this._topBar.connect('calendar-requested', (_bar, page) => this._toggleFromKeyboard(page));
         island.connect('key-press-event', (_actor, event) => {
             // A command waiting on the user: Enter runs it, Esc denies it.
@@ -1036,9 +1026,7 @@ export class Controller {
         // A copy of the island in the bar keeps the clock away as the island does.
         this._topBar.clockShown = !this._onBar && !this._mirrors.some(mirror => this._isOnBar(mirror.monitor));
         // Settings → Clock in the island off: the closed island, and its copies, keep their size with no clock (#62).
-        // Nor while Isle's clock shows in the bar the island is in, unless Settings keep both.
-        const inBar = this._topBar.barClockShown && !this._standalone && !this._settings.get_boolean('island-clock-with-bar');
-        const clockAway = monitor => !this._settings.get_boolean('island-clock') || inBar && this._isOnBar(monitor);
+        const clockAway = () => !this._settings.get_boolean('island-clock');
         for (const [compact, monitor] of [[this._compact, this._monitor], ...this._mirrors.map(mirror => [mirror.compact, mirror.monitor])]) {
             compact.clockAway = clockAway(monitor);
             compact.split = this._settings.get_boolean('split-pills');
@@ -1610,15 +1598,6 @@ export class Controller {
         this._shelfHelper.dragDistance = this._settings.get_int('shelf-drag-distance');
     }
 
-    /** Whether Isle is going for good (turned off, or removed), not being turned off and on again by GNOME as it
-     * reorders its extensions, nor for the lock screen. */
-    _leaving() {
-        const uuid = this._extension.uuid;
-        const listed = global.settings.get_strv('enabled-extensions').includes(uuid) &&
-            !global.settings.get_strv('disabled-extensions').includes(uuid) &&
-            !global.settings.get_boolean('disable-user-extensions');
-        return !listed || !this._extension.dir.query_exists(null);
-    }
     /** A Glass choice from before the switch: turn the effect on once, then the switch owns it. */
     _migrateGlass() {
         if (this._settings.get_user_value('glass') || this._settings.get_string('island-theme') !== 'glass')
@@ -1636,7 +1615,6 @@ export class Controller {
         Theme.setTheme(this._settings.get_boolean('glass') ? 'glass' : 'black');
         Theme.setFollowed(this._bmsFollow?.look ?? null);
         this._topBar?.refreshColors();
-        this._dock?.refresh();
         for (const island of [this._island, ...this._mirrors.map(mirror => mirror.island)])
             this._styleIsland(island);
         // An agent's alert glows in the new theme's colours on the copies too.
@@ -1658,6 +1636,8 @@ export class Controller {
         const styled = see && !shell;
         for (const [name, on] of [
             ['isle-translucent', styled],
+            // Shell colours keep isle-translucent off, so the card glass is its own class.
+            ['isle-glass-cards', see],
             ['isle-light', light],
             ['isle-accent-system', (styled || light) && HAS_ACCENT],
         ]) {
@@ -4102,9 +4082,6 @@ export class Controller {
         this._privacy.destroy();
         this._audio.destroy();
         this._notifications.destroy();
-        this._dock.destroy(this._leaving());
-        this._overviewBlur.destroy();
-        this._barItems.destroy();
         this._topBar.destroy();
         this._otherBars.destroy();
         this._bmsFollow.destroy();
@@ -4128,6 +4105,8 @@ export class Controller {
         // Below the lowest of the island and its copies (one of which may be in the bar), each with its blur under it.
         const lowest = [this._island, ...this._mirrors.map(mirror => mirror.island)].map(island => island.lowestActor)
             .reduce((low, island) => children.indexOf(island) < children.indexOf(low) ? island : low);
+        if (!lowest || children.indexOf(lowest) < 0)
+            return;
         if (children.indexOf(bar) > children.indexOf(lowest))
             group.set_child_below_sibling(bar, lowest);
     }
@@ -4179,9 +4158,7 @@ export class Controller {
         for (const part of [this._osd, this._keyboard, this._reminders, this._installedApps])
             part?.destroy();
         this._shelfHelper?.destroy();
-        this._dock?.destroy(this._leaving());
-        for (const part of [this._overviewBlur, this._barItems, this._bmsFollow])
-            part?.destroy();
+        this._bmsFollow?.destroy();
         // No island to answer agents' asks: they ask in their terminals.
         this._sayPresent(false);
         // The views are the island's once it is on screen (see `_buildIsland`); before, each goes by itself.

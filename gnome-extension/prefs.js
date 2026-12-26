@@ -643,47 +643,16 @@ export default class IslePreferences extends ExtensionPreferences {
         return page;
     }
 
-    // GNOME's top bar round the island: its colour, Isle's items in it and its clock.
+    // GNOME's top bar round the island: Hide the top bar, and the bar's colour.
     _barPage(settings, window) {
-        const page = new Adw.PreferencesPage({title: 'Bar and Dock', icon_name: 'view-dual-symbolic'});
+        const page = new Adw.PreferencesPage({title: 'Top Bar', icon_name: 'view-dual-symbolic'});
         const hidden = new Adw.PreferencesGroup({
             description: 'The top bar is hidden, so nothing of it below shows until it is back.',
         });
         const colour = new Adw.PreferencesGroup({title: 'Top Bar Colour'});
-        // All Isle puts in the bar at once: every item and its clock, and with them the look of the bar's menus.
-        // Off (as it comes), the bar is GNOME's. The bar's colour is its own switch, which this leaves alone.
         const bar = new Adw.PreferencesGroup({title: 'Top Bar'});
-        const whole = new Adw.SwitchRow({title: 'Isle’s top bar',
-            subtitle: 'Turns on every item and the clock below, and gives the bar’s menus the island’s look. Off, the top bar stays as GNOME has it'});
-        const PARTS = ['top-bar-menu', 'top-bar-app', 'top-bar-window', 'top-bar-workspaces', 'top-bar-assistant'];
-        const wholeOn = () => settings.get_boolean('top-bar-items') || settings.get_string('top-bar-clock') !== 'off';
-        let setting = false;
-        const wholeSync = () => {
-            if (!setting && whole.active !== wholeOn())
-                whole.active = wholeOn();
-        };
-        whole.connect('notify::active', () => {
-            const on = whole.active;
-            if (setting || on === wholeOn())
-                return;
-            // They are set one after another: the switch is not read back from them until all are.
-            setting = true;
-            settings.set_boolean('top-bar-items', on);
-            // On: the whole of it, whatever was turned off one by one before.
-            if (on)
-                PARTS.forEach(key => settings.set_boolean(key, true));
-            settings.set_string('top-bar-clock', on ? 'right' : 'off');
-            setting = false;
-        });
-        const wholeChanged = ['top-bar-items', 'top-bar-clock'].map(key => settings.connect(`changed::${key}`, wholeSync));
-        window.connect('close-request', () => {
-            wholeChanged.forEach(id => settings.disconnect(id));
-            return false;
-        });
-        wholeSync();
         bar.add(switchRow(settings, 'standalone-island', 'Hide the top bar',
             'Let windows fill the screen and open Quick Settings from the island. Panel indicators will be hidden.'));
-        bar.add(whole);
         colour.add(switchRow(settings, 'top-bar-color', 'Colour the top bar',
             'Turn off to let your theme or another extension style the bar'));
         const tone = choiceRow(settings, 'top-bar-tone', 'Colour', 'Black with white text, or white with dark text', [
@@ -697,94 +666,18 @@ export default class IslePreferences extends ExtensionPreferences {
         colour.add(darkTextRow(settings, window));
         controlledByBlur(settings, window, [colour]);
 
-        const items = new Adw.PreferencesGroup({
-            title: 'Items',
-            description: 'Isle’s own, left and right of the island. Other extensions’ items stay as they are; those with no room wait behind “+n”.',
-        });
-        items.add(switchRow(settings, 'top-bar-items', 'Show the items', 'The five below. Off, only the clock, or nothing, of Isle’s is in the bar'));
-        for (const [key, title, subtitle] of [
-            ['top-bar-menu', 'Isle menu', 'Isle Settings, Lock, Suspend, Restart and Power Off'],
-            ['top-bar-app', 'App name', 'The app in use; click for its windows and Quit'],
-            ['top-bar-window', 'Window menu', 'Minimize, Maximize, Tile, Move to Workspace and Close'],
-            ['top-bar-workspaces', 'Workspaces', 'A dot each: click or scroll to switch. Takes the place of GNOME’s'],
-            ['top-bar-assistant', 'Assistant', 'A sparkle beside the clock that opens Isle’s assistant'],
-        ]) {
-            const row = switchRow(settings, key, title, subtitle);
-            settings.bind('top-bar-items', row, 'sensitive', Gio.SettingsBindFlags.GET);
-            items.add(row);
-        }
-
-        const clock = new Adw.PreferencesGroup({title: 'Top Bar Clock'});
-        clock.add(choiceRow(settings, 'top-bar-clock', 'Clock in the top bar',
-            'At the left or right end of the bar. Click it to open the calendar', [
-                ['off', 'Off'],
-                ['left', 'Left'],
-                ['right', 'Right'],
-            ]));
-        clock.add(barClockShowsRow(settings));
-        const both = switchRow(settings, 'island-clock-with-bar', 'Keep the island’s clock too',
-            'Turn off for the time only once, in the top bar, while it has a clock');
-        clock.add(both);
-
-        const dock = new Adw.PreferencesGroup({title: 'Dock'});
-        const dockOn = switchRow(settings, 'dock', 'Isle’s dock', DOCK_ABOUT);
-        const dockLook = choiceRow(settings, 'dock-look', 'Look', 'Black, glass that blurs what is behind it, or a colour of your own', [
-            ['black', 'Black'],
-            ['glass', 'Glass'],
-            ['clear', 'Clear Glass'],
-            ['crystal', 'Crystal'],
-            ['color', 'Colour'],
-        ]);
-        const dockGlass = glassRow(settings, window, 'dock-tint', 'dock-look');
-        const dockColor = dockColorRow(settings, window);
-        const dockOpacity = Adw.SpinRow.new_with_range(0, 100, 5);
-        dockOpacity.title = 'Opacity';
-        dockOpacity.subtitle = 'Under 100% the dock blurs what is behind it';
-        settings.bind('dock-opacity', dockOpacity, 'value', Gio.SettingsBindFlags.DEFAULT);
-        const autoHide = choiceRow(settings, 'dock-auto-hide', 'Auto-hide',
-            'Windows get its place; rest the pointer on the bottom edge to bring it up', [
-                ['off', 'Off'],
-                ['overlap', 'When a window covers it'],
-                ['always', 'Always'],
-            ]);
-        const magnify = switchRow(settings, 'dock-magnify', 'Magnify under the pointer',
-            'Icons grow from their foot as the pointer passes; the dock keeps its length');
-        const trash = switchRow(settings, 'dock-trash', 'Trash', 'At the end of the dock: a click opens it');
-        for (const row of [dockOn, dockLook, dockGlass, dockColor, dockOpacity, autoHide, magnify, trash])
-            dock.add(row);
-        controlledByBlur(settings, window, [dockLook, dockGlass, dockColor, dockOpacity], 'dock');
-        // The colour and how solid it is: only with the look that uses them.
-        const ownColour = () => {
-            dockColor.visible = dockOpacity.visible = settings.get_string('dock-look') === 'color';
-        };
-        const lookChanged = settings.connect('changed::dock-look', ownColour);
-        window.connect('close-request', () => {
-            settings.disconnect(lookChanged);
-            return false;
-        });
-        ownColour();
-
         const sync = () => {
             const standalone = settings.get_boolean('standalone-island');
             hidden.visible = standalone;
-            whole.sensitive = !standalone;
-            for (const group of [colour, items, clock])
-                group.sensitive = !standalone;
-            both.sensitive = settings.get_string('top-bar-clock') !== 'off' && settings.get_boolean('island-clock');
-            // Off for another extension's panel, the dock still takes the switch: it shows once that is gone.
-            dockOn.subtitle = settings.get_string('dock-blocked') ? DOCK_BLOCKED : DOCK_ABOUT;
-            autoHide.sensitive = magnify.sensitive = settings.get_boolean('dock');
+            colour.sensitive = !standalone;
         };
-        const changed = ['standalone-island', 'top-bar-clock', 'island-clock', 'dock', 'dock-blocked'].map(key => settings.connect(`changed::${key}`, sync));
+        const changed = settings.connect('changed::standalone-island', sync);
         window.connect('close-request', () => {
-            changed.forEach(id => settings.disconnect(id));
+            settings.disconnect(changed);
             return false;
         });
         sync();
-        const overview = new Adw.PreferencesGroup({title: 'Overview'});
-        overview.add(switchRow(settings, 'overview-blur', 'Blur the overview’s background',
-            'Behind Activities, your wallpaper blurred in place of the plain grey. Blurred once, not every frame; left to Blur My Shell while that is on'));
-        for (const group of [bar, hidden, items, clock, colour, dock, overview])
+        for (const group of [bar, hidden, colour])
             page.add(group);
         return page;
     }
@@ -1048,17 +941,15 @@ function agentsFound() {
 }
 
 const CONTROLLED = 'Controlled by Blur My Shell';
-const DOCK_ABOUT = 'GNOME’s dash at the bottom of the screen: same apps, order and menus';
-const DOCK_BLOCKED = 'Off for now: another extension has replaced the top bar. It shows once that is turned off';
 
 /** `widgets` (rows, or a whole group) are out of reach and say "Controlled by Blur My Shell" while Isle follows it;
- * what they were set to is kept, and applies again once it does not. `usable`: a switch they also need on. */
-function controlledByBlur(settings, window, widgets, usable = null) {
+ * what they were set to is kept, and applies again once it does not. */
+function controlledByBlur(settings, window, widgets) {
     const own = widgets.map(widget => ('subtitle' in widget ? widget.subtitle : widget.description) ?? '');
     const sync = () => {
         const followed = settings.get_boolean('follow-blur-my-shell');
         widgets.forEach((widget, index) => {
-            widget.sensitive = !followed && (!usable || settings.get_boolean(usable));
+            widget.sensitive = !followed;
             const text = followed ? CONTROLLED : own[index];
             if ('subtitle' in widget)
                 widget.subtitle = text;
@@ -1066,42 +957,12 @@ function controlledByBlur(settings, window, widgets, usable = null) {
                 widget.description = text;
         });
     };
-    const changed = ['follow-blur-my-shell', ...usable ? [usable] : []].map(key => settings.connect(`changed::${key}`, sync));
-    window.connect('close-request', () => {
-        changed.forEach(id => settings.disconnect(id));
-        return false;
-    });
-    sync();
-}
-
-/** The dock's own colour (dock-color, #rrggbb), picked from a swatch on the row. */
-function dockColorRow(settings, window) {
-    const row = new Adw.ActionRow({title: 'Colour', subtitle: 'The dock’s own colour'});
-    const button = new Gtk.ColorDialogButton({dialog: new Gtk.ColorDialog({title: 'Dock colour', with_alpha: false}),
-        valign: Gtk.Align.CENTER});
-    row.add_suffix(button);
-    row.activatable_widget = button;
-    const hex = ({red, green, blue}) => `#${[red, green, blue].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`;
-    let syncing = false;
-    const sync = () => {
-        const rgba = new Gdk.RGBA();
-        if (!rgba.parse(settings.get_string('dock-color')))
-            rgba.parse('#000000');
-        syncing = true;
-        button.rgba = rgba;
-        syncing = false;
-    };
-    button.connect('notify::rgba', () => {
-        if (!syncing && hex(button.rgba) !== settings.get_string('dock-color'))
-            settings.set_string('dock-color', hex(button.rgba));
-    });
-    const changed = settings.connect('changed::dock-color', sync);
+    const changed = settings.connect('changed::follow-blur-my-shell', sync);
     window.connect('close-request', () => {
         settings.disconnect(changed);
         return false;
     });
     sync();
-    return row;
 }
 
 /** A switch bound to a boolean key. */
@@ -1187,53 +1048,6 @@ function motionRow(settings) {
     return row;
 }
 
-/** How dark the Glass look is, Clear to Dark; shown only while the island is glass (or, with `key` and `look` the
- * dock's, while the dock is). */
-function glassRow(settings, window, key = 'glass-tint', look = 'island-theme') {
-    const row = new Adw.ActionRow({title: 'Glass'});
-    const scale = new Gtk.Scale({
-        adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 25}),
-        draw_value: false, width_request: 150, valign: Gtk.Align.CENTER,
-    });
-    const ends = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
-    ends.append(new Gtk.Label({label: 'Clear', css_classes: ['dim-label', 'caption']}));
-    ends.append(scale);
-    ends.append(new Gtk.Label({label: 'Dark', css_classes: ['dim-label', 'caption']}));
-    row.add_suffix(ends);
-    row.activatable_widget = scale;
-    const describe = value => {
-        row.subtitle = value <= 0 ? 'Clear glass: what is behind shows through'
-            : value >= 100 ? 'Dark frosted glass' : `${value}% darker`;
-    };
-    let syncing = false;
-    scale.connect('value-changed', () => {
-        if (syncing)
-            return;
-        // Stored in steps of 5; the knob stays under the pointer meanwhile.
-        const value = Math.round(scale.get_value() / 5) * 5;
-        describe(value);
-        if (settings.get_int(key) !== value)
-            settings.set_int(key, value);
-    });
-    const sync = () => {
-        const value = settings.get_int(key);
-        if (Math.round(scale.get_value() / 5) * 5 !== value) {
-            syncing = true;
-            scale.set_value(value);
-            syncing = false;
-        }
-        describe(value);
-        row.visible = settings.get_string(look) === 'glass';
-    };
-    const changed = [key, look].map(key => settings.connect(`changed::${key}`, sync));
-    window.connect('close-request', () => {
-        changed.forEach(id => settings.disconnect(id));
-        return false;
-    });
-    sync();
-    return row;
-}
-
 /** The top bar beside the island, from glass to black, on a slider. */
 function topBarRow(settings, window) {
     const row = new Adw.ActionRow({title: 'Opacity'});
@@ -1288,34 +1102,6 @@ function topBarRow(settings, window) {
         return false;
     });
     sync();
-    return row;
-}
-
-/** What Isle's clock in the top bar shows, each choice with an example of now in the chosen time format; shown only
- * while that clock is on. */
-function barClockShowsRow(settings) {
-    const examples = () => {
-        const now = GLib.DateTime.new_now_local();
-        const twelve = useTwelveHour(settings);
-        const time = now.format(!twelve ? '%H:%M' : settings.get_boolean('clock-meridiem') ? '%l:%M %p' : '%l:%M').trim();
-        return [['time', 'Time', time], ['day', 'Day and time', `${now.format('%a')} ${time}`],
-            ['date', 'Date and time', `${now.format('%a %-d %b')} ${time}`],
-            ['date-only', 'Date only', now.format('%a %-d %b')]];
-    };
-    const row = choiceRow(settings, 'top-bar-clock-shows', 'Top bar clock shows',
-        'It hides by itself while the bar is too full',
-        examples().map(([value, name, example]) => [value, `${name} · ${example}`]));
-    // The examples follow the time format; the choice stays.
-    const relabel = () => {
-        const selected = row.selected;
-        row.model = Gtk.StringList.new(examples().map(([, name, example]) => `${name} · ${example}`));
-        row.selected = selected;
-    };
-    const byClock = () => (row.visible = settings.get_string('top-bar-clock') !== 'off');
-    const changed = [settings.connect('changed::top-bar-clock', byClock), settings.connect('changed::clock-format', relabel),
-        settings.connect('changed::clock-meridiem', relabel)];
-    row.connect('destroy', () => changed.forEach(id => settings.disconnect(id)));
-    byClock();
     return row;
 }
 

@@ -4,9 +4,6 @@
 // The island's look: Isle's own black or the GNOME Shell theme's colour (shellColour.js), and glass over what is
 // behind it (liquidGlass/), under a smoke of that same colour. What Cairo paints in the island's colour asks here;
 // CSS does the rest. Settings loads it too: no shell imports.
-//
-// The dock and Isle's bar menus still ask for upstream's glass looks (`lookOf`, `blur`); those stay beside the
-// island and do not change the island's own Liquid Glass.
 
 import {AI} from './palette.js';
 
@@ -20,32 +17,10 @@ const LOOKS = {
         edge: {color: [1, 1, 1], top: 0.08, bottom: 0.08}},
 };
 
-// Looks the dock and bar menus draw with GlassBackdrop (upstream glass.js).
-const BACKDROP_LOOKS = {
-    black: {fill: [0, 0, 0, 1], solid: [0, 0, 0], edge: null, blur: null},
-    glass: {fill: [0.03, 0.04, 0.05, 0.22], solid: [0.12, 0.13, 0.15],
-        edge: {color: [1, 1, 1], top: 0.16, bottom: 0.1},
-        blur: {radius: 14, brightness: 1, small: 0.95, large: 1.15, lo: 0.03, span: 0.64, gamma: 1, deep: 0.52,
-            knee: 0.22, sheen: 0.03, glow: 0.05, lens: 26, band: 24, spread: 0.7, rim: 0.5, rimWidth: 1.1}},
-    clear: {fill: [0.02, 0.025, 0.035, 0.07], solid: [0.12, 0.13, 0.15],
-        edge: {color: [1, 1, 1], top: 0.16, bottom: 0.1},
-        blur: {radius: 14, brightness: 1, small: 1.0, large: 1.15, lo: 0.02, span: 0.88, gamma: 1, deep: 0.58,
-            knee: 0.26, sheen: 0.02, glow: 0.05, lens: 24, band: 26, spread: 0.8, rim: 0.55, rimWidth: 1.1}},
-    crystal: {fill: [0, 0, 0, 0], solid: [0.2, 0.21, 0.23],
-        edge: {color: [1, 1, 1], top: 0.16, bottom: 0.1},
-        blur: {radius: 12, brightness: 1, small: 1, large: 1, lo: 0, span: 1, gamma: 1, deep: 0.6, knee: 0.3,
-            sheen: 0, glow: 0, lens: 22, band: 54, spread: 0.117, rim: 0, rimWidth: 1, frost: 0.1, ripple: 0.5, grain: 0.1}},
-};
-
 // Glass at its darkest (Settings' tint at 100): dark smoked glass, as GNOME's blurred menus look: what is behind
 // blurred, its light dimmed to about two fifths and its colour kept, under a thin dark smoke; a faint rim.
 const DARK_GLASS = {fill: [0.02, 0.025, 0.03, 0.3], solid: [0.06, 0.07, 0.07],
     edge: {top: 0.05, bottom: 0.05}};
-
-const DARK_BACKDROP = {fill: [0.02, 0.025, 0.03, 0.3], solid: [0.06, 0.07, 0.07],
-    edge: {top: 0.07, bottom: 0.04},
-    blur: {radius: 40, small: 0.7, large: 0.85, lo: 0, span: 0.48, gamma: 1, deep: 0.25, knee: 0.55, sheen: 0, glow: 0,
-        lens: 0, band: 20, spread: 0, rim: 0, rimWidth: 1.1}};
 
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -89,31 +64,12 @@ export function setShellOpacity(opacity) {
 /** The look in use, glass with its tint. */
 const look = () => current === 'glass' ? tinted : LOOKS[current];
 
-/** Glass at `tint`, 0 (clear) to 100 (dark), for a backdrop shape beside the island. */
-function glassAt(tint) {
-    const t = Math.min(1, Math.max(0, tint / 100));
-    const early = Math.sqrt(t), late = t * t;
-    const ease = {sheen: early, glow: early};
-    const clear = BACKDROP_LOOKS.glass, dark = DARK_BACKDROP;
-    return {
-        fill: clear.fill.map((v, i) => mix(v, dark.fill[i], i < 3 ? early : t)),
-        solid: clear.solid.map((v, i) => mix(v, dark.solid[i], early)),
-        edge: {...clear.edge, top: mix(clear.edge.top, dark.edge.top, t), bottom: mix(clear.edge.bottom, dark.edge.bottom, t)},
-        blur: {...clear.blur, ...Object.fromEntries(Object.entries(dark.blur).map(([k, v]) => [k, mix(clear.blur[k], v, ease[k] ?? late)]))},
-    };
-}
-
-/** The look `name` ({fill, solid, edge, blur}; glass at `tint`) for a shape beside the island with a look of its own
- * (the dock); Blur My Shell's instead while that is followed. */
-export function lookOf(name, tint = 0) {
-    return followed ?? (name === 'glass' ? glassAt(tint) : BACKDROP_LOOKS[name] ?? BACKDROP_LOOKS.black);
-}
-
 /** A light colour is laid on no thicker than this: all on the island is white, and must read on it. */
 const LIGHT_TINT_MOST = 0.18;
 
 /** Follows Blur My Shell (bmsRules.js `followedLook`: its blur's `radius` and `brightness`, its `color` or null), or
- * with null goes back to the look set by name. Used by the dock and bar menus; the island keeps its own look. */
+ * with null goes back to the look set by name. Quick Settings opened from the island take the followed blur; the
+ * island keeps its own look. */
 export function setFollowed(from) {
     if (!from) {
         followed = null;
@@ -206,7 +162,7 @@ export function toneColor(tone, colors) {
     return semantic(Object.hasOwn(colors, tone ?? '') ? colors[tone] : colors.neutral);
 }
 
-/** The island's Liquid Glass does not use a backdrop blur. Bar menus stay unblurred unless Blur My Shell is followed. */
+/** The island's Liquid Glass does not use a backdrop blur. Quick Settings stay unblurred unless Blur My Shell is followed. */
 export function blur() {
     return followed?.blur ?? null;
 }

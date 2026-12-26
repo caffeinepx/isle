@@ -144,44 +144,6 @@
 #panel.isle-panel .panel-button.screen-sharing-indicator:active:hover,
 #panel.isle-panel .panel-button.screen-sharing-indicator:checked:hover { box-shadow: inset 0 0 0 100px #ff9638; }
 
-/* Isle's own clock in the bar (Settings → Clock in the top bar): figures that keep their width as minutes turn. */
-#panel .isle-bar-clock-label { font-feature-settings: "tnum"; }
-
-/* Isle's own items in the bar (Settings → Bar and Dock): 12 px type and 13 px icons, centred on the island. */
-#panel .isle-bar-item { -natural-hpadding: 7px; -minimum-hpadding: 4px; }
-#panel .isle-bar-pill { width: 15px; height: 8px; border-radius: 4px; background-color: #ffffff; }
-#panel .isle-bar-app { font-size: 12px; font-weight: 700; max-width: 180px; }
-#panel .isle-bar-window { font-size: 12px; font-weight: 500; }
-#panel .isle-bar-more { font-size: 11px; font-weight: 600; font-feature-settings: "tnum"; }
-#panel .isle-bar-dots { spacing: 5px; }
-#panel .isle-bar-dot { width: 6px; height: 6px; border-radius: 3px; background-color: rgba(255, 255, 255, 0.5); }
-#panel .isle-bar-dot.active { width: 14px; background-color: #ffffff; }
-#panel .isle-bar-line { width: 1px; height: 12px; background-color: rgba(255, 255, 255, 0.28); }
-#panel.isle-light-bar .isle-bar-pill, #panel.isle-light-bar .isle-bar-dot.active { background-color: #1d1d1f; }
-#panel.isle-light-bar .isle-bar-dot { background-color: rgba(29, 29, 31, 0.45); }
-#panel.isle-light-bar .isle-bar-line { background-color: rgba(29, 29, 31, 0.3); }
-
-/* Their menus, in the island's look: black, or its glass (menuGlass.js draws the glass under them). */
-.isle-bar-menu .popup-menu-content {
-  font-family: "Inter Variable";
-  font-size: 13px;
-  color: #ffffff;
-  padding: 6px;
-  margin: 4px 0 0 0;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background-color: #111215;
-  box-shadow: none;
-}
-.isle-bar-menu .popup-menu-content.isle-menu-glass { background-color: rgba(6, 8, 10, 0.26); }
-.isle-bar-menu .popup-menu-item { padding: 6px 10px; border-radius: 8px; color: #ffffff; }
-.isle-bar-menu .popup-menu-item:hover, .isle-bar-menu .popup-menu-item:focus, .isle-bar-menu .popup-menu-item:selected { background-color: rgba(255, 255, 255, 0.12); }
-.isle-bar-menu .popup-menu-item:active { background-color: rgba(255, 255, 255, 0.2); }
-.isle-bar-menu .popup-separator-menu-item { padding: 0; }
-.isle-bar-menu .popup-separator-menu-item-separator { height: 1px; margin: 5px 10px; background-color: rgba(255, 255, 255, 0.14); }
-.isle-bar-menu .popup-sub-menu { background-color: transparent; border-radius: 8px; box-shadow: none; }
-.isle-bar-menu .popup-menu-arrow { -arrow-rise: 0; }
-
 /* ── Compact ──────────────────────────────────────────── */
 
 /* compact.js sets each side's gap to the time and the room at the ends. */
@@ -1381,6 +1343,18 @@
 .isle-usage-dot:hover { background-color: rgba(255, 255, 255, 0.45); }
 .isle-usage-dot.shown { height: 16px; background-color: #ffffff; }
 
+/* Large: the taller page gives the limits more air and thicker bars, so the block fills the room it is centred in. */
+.isle-page.isle-usage.isle-large .isle-usage-content { spacing: 22px; padding: 0; }
+.isle-page.isle-usage.isle-large .isle-usage-limits { spacing: 18px; }
+.isle-page.isle-usage.isle-large .isle-usage-limit { spacing: 8px; }
+.isle-page.isle-usage.isle-large .isle-usage-track,
+.isle-page.isle-usage.isle-large .isle-usage-fill { height: 8px; border-radius: 4px; }
+.isle-page.isle-usage.isle-large .isle-usage-rows { spacing: 26px; padding: 0; }
+.isle-page.isle-usage.isle-large .isle-usage-rows.roomy { spacing: 32px; }
+.isle-page.isle-usage.isle-large .isle-usage-columns { padding: 0; }
+.isle-page.isle-usage.isle-large .isle-usage-column { spacing: 18px; }
+.isle-page.isle-usage.isle-large .isle-usage-limits.compact { spacing: 14px; }
+
 /* Apps: time in each application, today or over the last seven days */
 
 /* On the page's edges, as the rows below: the heading over their icons, the periods over their times. */
@@ -1405,6 +1379,23 @@
 .isle-system-card { padding: 8px 10px 7px 10px; spacing: 1px; border-radius: 12px; background-color: #1c1c1e; }
 .isle-page.isle-large .isle-system-card { padding: 11px 12px 9px 12px; }
 .isle-system-card.unavailable { background-color: rgba(28, 28, 30, 0.6); }
+/* Personal look: Home and System cards stay glass whenever the island is glass, including GNOME Shell colours. */
+#isleIsland.isle-glass-cards .isle-system-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+#isleIsland.isle-glass-cards .isle-system-card.unavailable {
+  border-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+#isleIsland.isle-glass-cards.isle-light .isle-system-card {
+  border-color: rgba(0, 0, 0, 0.08);
+  background-color: rgba(0, 0, 0, 0.06);
+}
+#isleIsland.isle-glass-cards.isle-light .isle-system-card.unavailable {
+  border-color: rgba(0, 0, 0, 0.05);
+  background-color: rgba(0, 0, 0, 0.03);
+}
 .isle-system-card.unavailable .isle-system-name,
 .isle-system-card.unavailable .isle-system-value,
 .isle-system-card.unavailable .isle-system-detail { color: rgba(255, 255, 255, 0.35); }
@@ -1480,6 +1471,18 @@
 .isle-home-card { padding: 10px; border-radius: 12px; background-color: #1c1c1e; transition-duration: 150ms; }
 .isle-home-card:hover { background-color: #242426; }
 .isle-home-card:focus { background-color: #2c2c2e; }
+#isleIsland.isle-glass-cards .isle-home-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+#isleIsland.isle-glass-cards .isle-home-card:hover { background-color: rgba(255, 255, 255, 0.12); }
+#isleIsland.isle-glass-cards .isle-home-card:focus { background-color: rgba(255, 255, 255, 0.14); }
+#isleIsland.isle-glass-cards.isle-light .isle-home-card {
+  border-color: rgba(0, 0, 0, 0.08);
+  background-color: rgba(0, 0, 0, 0.06);
+}
+#isleIsland.isle-glass-cards.isle-light .isle-home-card:hover { background-color: rgba(0, 0, 0, 0.1); }
+#isleIsland.isle-glass-cards.isle-light .isle-home-card:focus { background-color: rgba(0, 0, 0, 0.12); }
 .isle-home-card-music { padding: 0; }
 .isle-home-content { spacing: 6px; }
 .isle-home-caption { height: 24px; spacing: 6px; }
@@ -2621,16 +2624,6 @@
 }
 #isleIsland.isle-crystal .isle-cal-month-name { color: #ff7369; }
 
-/* GNOME's Quick Settings opened from the bar beside Isle's items: the island's look behind it, and nothing else of it
-   changed. */
-#isleBarQuickMenu .quick-settings,
-#isleBarQuickMenu .quick-toggle-menu {
-  border: 1px solid rgba(255,255,255,0.11);
-  background-color: #111215 !important;
-  box-shadow: none;
-}
-#isleBarQuickMenu .quick-settings.isle-menu-glass { background-color: rgba(6,8,10,0.26) !important; }
-
 /* Scoped to the menu while launched from Isle. GNOME still draws each control. */
 #isleQuickMenu .quick-settings,
 #isleQuickMenu .quick-toggle-menu {
@@ -2743,28 +2736,3 @@
 #isleQuickMenu .quick-settings-system-item .quick-toggle.power-item {
   min-width: 0; max-width: 104px; min-height: 0; padding: 0 0; border-radius: 999px;
 }
-
-/* Isle's dock: GNOME's dash inside Isle's shape. The shape (colour, rim, glass) is Isle's own actor; the dash's own
-   background is not drawn. */
-.isle-dock #dash { margin: 0; padding: 0; }
-.isle-dock #dash .dash-background { background-color: transparent; border: none; box-shadow: none; margin: 0; padding: 3px 6px; }
-.isle-dock #dash .dash-separator { margin-bottom: 0; background-color: rgba(255, 255, 255, 0.18); }
-.isle-dock #dash .dash-item-container .show-apps,
-.isle-dock #dash .dash-item-container .overview-tile { margin: 0 1px; padding: 1px 0; }
-.isle-dock #dash .dash-item-container .show-apps .overview-icon,
-.isle-dock #dash .dash-item-container .overview-tile .overview-icon { color: #ffffff; background-color: transparent; padding: 4px; border-radius: 13px; }
-.isle-dock #dash .dash-item-container .show-apps:focus .overview-icon,
-.isle-dock #dash .dash-item-container .overview-tile:focus .overview-icon { background-color: rgba(255, 255, 255, 0.12); }
-.isle-dock #dash .dash-item-container .show-apps:active .overview-icon,
-.isle-dock #dash .dash-item-container .overview-tile:active .overview-icon,
-.isle-dock #dash .dash-item-container .show-apps:checked .overview-icon { background-color: rgba(255, 255, 255, 0.2); }
-/* The Trash's line stands off it as the apps' does off them. */
-.isle-dock #dash .dash-separator { margin-left: 4px; margin-right: 4px; }
-/* The running dot, as GNOME's: its size and place are set by dock.js, so that it shows under its icon whatever the
-   shell's theme makes of it. */
-.isle-dock #dash .dash-item-container .app-grid-running-dot { margin: 0; background-color: #ffffff; }
-.isle-dock.isle-dock-pale #dash .dash-item-container .show-apps .overview-icon { color: #1c1c1e; }
-/* One-colour app icons take the text's colour: dark too, or they are lost on the pale dock. */
-.isle-dock.isle-dock-pale #dash .dash-item-container .overview-icon StIcon { color: #1c1c1e; }
-.isle-dock.isle-dock-pale #dash .dash-item-container .app-grid-running-dot { background-color: #1c1c1e; }
-.isle-dock.isle-dock-pale #dash .dash-separator { background-color: rgba(0, 0, 0, 0.22); }
