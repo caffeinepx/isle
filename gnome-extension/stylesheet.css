@@ -2736,3 +2736,109 @@
 #isleQuickMenu .quick-settings-system-item .quick-toggle.power-item {
   min-width: 0; max-width: 104px; min-height: 0; padding: 0 0; border-radius: 999px;
 }
+
+
+/* Emoji & GIFs page */
+.isle-emoji-page { spacing: 8px; }
+.isle-emoji-bar { spacing: 8px; }
+.isle-emoji-search { height: 29px; min-height: 0; padding: 0 12px; font-size: 12px; }
+.isle-page.isle-large .isle-emoji-search { font-size: 13.5px; }
+.isle-emoji-clear { margin-left: -2px; }
+.isle-emoji-toast {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.isle-emoji-pane, .isle-gif-pane { spacing: 6px; }
+.isle-emoji-cats { spacing: 4px; }
+.isle-emoji-cat {
+  height: 26px;
+  border-radius: 8px;
+  font-size: 14px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.72);
+  transition-duration: 120ms;
+}
+.isle-emoji-cat:hover { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; }
+.isle-emoji-cat-active { background-color: rgba(255, 255, 255, 0.18); color: #ffffff; }
+.isle-emoji-scroll { padding-right: 2px; }
+.isle-emoji-grid { spacing: 4px; }
+.isle-emoji-row { spacing: 4px; }
+.isle-emoji-cell {
+  height: 36px;
+  border-radius: 8px;
+  font-size: 20px;
+  background-color: transparent;
+  transition-duration: 100ms;
+}
+.isle-page.isle-large .isle-emoji-cell { height: 40px; font-size: 22px; }
+.isle-emoji-cell:hover, .isle-emoji-cell:focus { background-color: rgba(255, 255, 255, 0.13); }
+.isle-emoji-cell:active { background-color: rgba(255, 255, 255, 0.22); }
+.isle-emoji-cell-spacer { height: 36px; }
+.isle-emoji-empty {
+  padding: 28px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.isle-gif-grid { spacing: 8px; }
+.isle-gif-row { spacing: 8px; }
+.isle-gif-card {
+  height: 92px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.07);
+}
+.isle-page.isle-large .isle-gif-card { height: 106px; }
+.isle-gif-card-spacer { height: 92px; }
+.isle-gif-thumb { border-radius: 12px; }
+.isle-gif-hit { border-radius: 12px; background-color: transparent; }
+.isle-gif-hit:hover { background-color: rgba(255, 255, 255, 0.06); }
+.isle-gif-actions {
+  spacing: 4px;
+  padding: 5px;
+  border-radius: 0 0 12px 12px;
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(0, 0, 0, 0);
+  background-gradient-end: rgba(0, 0, 0, 0.68);
+}
+.isle-gif-action {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: rgba(28, 28, 30, 0.78);
+  transition-duration: 100ms;
+}
+.isle-gif-action:hover, .isle-gif-action:focus { background-color: rgba(255, 255, 255, 0.28); }
+.isle-gif-action-link { padding: 0 7px; }
+.isle-gif-credit {
+  padding: 4px 0 2px;
+  text-align: center;
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+#isleIsland.isle-glass-cards .isle-gif-card {
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+#isleIsland.isle-light .isle-emoji-toast {
+  color: rgba(0, 0, 0, 0.85);
+  background-color: rgba(0, 0, 0, 0.1);
+}
+#isleIsland.isle-light .isle-emoji-cat {
+  background-color: rgba(0, 0, 0, 0.05);
+  color: rgba(0, 0, 0, 0.7);
+}
+#isleIsland.isle-light .isle-emoji-cat:hover { background-color: rgba(0, 0, 0, 0.1); color: rgba(0, 0, 0, 0.88); }
+#isleIsland.isle-light .isle-emoji-cat-active { background-color: rgba(0, 0, 0, 0.15); color: rgba(0, 0, 0, 0.88); }
+#isleIsland.isle-light .isle-emoji-cell:hover,
+#isleIsland.isle-light .isle-emoji-cell:focus { background-color: rgba(0, 0, 0, 0.1); }
+#isleIsland.isle-light .isle-emoji-empty { color: rgba(0, 0, 0, 0.55); }
+#isleIsland.isle-light .isle-gif-card { background-color: rgba(0, 0, 0, 0.07); }
+#isleIsland.isle-light .isle-gif-credit { color: rgba(0, 0, 0, 0.42); }

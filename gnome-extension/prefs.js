@@ -349,6 +349,14 @@ export default class IslePreferences extends ExtensionPreferences {
             ['pair', 'Two cities'],
         ]));
         page.add(weather);
+        const emoji = new Adw.PreferencesGroup({
+            title: 'Emoji & GIFs',
+            description: 'Add a free API key from developers.giphy.com to browse and search GIFs.',
+        });
+        const giphyKey = new Adw.PasswordEntryRow({title: 'Giphy API key'});
+        settings.bind('giphy-api-key', giphyKey, 'text', Gio.SettingsBindFlags.DEFAULT);
+        emoji.add(giphyKey);
+        page.add(emoji);
         return page;
     }
 
@@ -1153,6 +1161,7 @@ const PAGES = [
     ['shelf', 'Shelf', 'edit-paste-symbolic', 'Clipboard history (Super+V), the files tray and sharing with a phone'],
     ['calendar', 'Calendar', 'x-office-calendar-symbolic', 'The month, its events and world clocks'],
     ['weather', 'Weather', 'weather-clear-symbolic', 'One place at a time, from the cities saved in GNOME Weather'],
+    ['emoji', 'Emoji', 'face-smile-symbolic', 'Browse and search emojis, and search or copy GIFs from Giphy'],
 ];
 
 /** The pages a shortcut of their own may open from anywhere, as the controller's SHORTCUT_PAGES, with their names. */
