@@ -84,6 +84,19 @@ Notes:
 - Page flipping by any unused scroll or a sideways swipe (`expanded.js`), instead of upstream's header-only flip.
 - The media page's shallower wash, as a `wash` uniform in the shape shader.
 
+### Emoji & GIFs page
+- `src/pages/emoji.js`, `src/emojiData.js` (offline Unicode emoji dataset with skin tones and search), `src/giphyRules.js` (Giphy search URL, response parsing, masonry layout, favorite GIF persistence).
+- Registered everywhere a page list exists:
+  - `src/pageOrder.js`: `DEFAULT_ORDER`, with 'emoji' after 'weather'. Keep `tests/extension/pageOrder.test.js` and `tests/extension/homeRules.test.js` in step.
+  - `expanded.js`: `TABS.emoji` (custom `isle-emoji` / `isle-emoji-fill`).
+  - `controller.js`: `_pageMakers()` and `SHORTCUT_PAGES`.
+  - `textSize.js`: the list of pages that count toward header width.
+  - `prefs.js`: `PAGES`, plus the Emoji & GIFs group (height slider and Giphy API key).
+  - The gschema: `shortcut-emoji`, `giphy-api-key` (default ''), `emoji-skin-tone`, `recent-emojis`, `emoji-extra-height`.
+- Custom icons in `icons/`: `isle-emoji.svg`, `isle-emoji-fill.svg`, `isle-gif.svg`, `isle-star.svg`, `isle-star-fill.svg`, `isle-gif-link.svg`.
+- Favorite GIFs persist in `~/.local/share/isle/favorite-gifs.json`. Never commit a Giphy API key; the schema default stays empty.
+- Keyboard and notification fixes in `controller.js`: do not take the keyboard modal unless the island is expanded or the voice assistant is open, and drop key focus inside the island when it closes. The Emoji search does not release the keyboard on a transient focus-out while the page is active, so an incoming notification does not collapse the open island into a notification peek or leave the grab stuck.
+- When upstream adds a new list of page names, add `emoji` to it.
 ### Lyrics from four sources (daemon + extension)
 - `crates/isle-daemon/src/media/lyrics/`: `mod.rs` plus `unison.rs`, `lrcred.rs`, `lrclib.rs` and `kugou.rs`, tried
   in that order. They replace upstream's single `media/lyrics.rs`. TTML parsing lives in `crates/isle-core/src/ttml.rs`.
