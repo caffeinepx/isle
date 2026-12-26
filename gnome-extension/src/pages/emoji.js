@@ -194,7 +194,7 @@ class EmojiPage extends Page {
         this._gifOffset = 0;
         this._gifTotal = 0;
         this._gifLoadingMore = false;
-        this._gifGeneration++;
+        this._gifGeneration = 0;
         this._gifPlayers = [];
         this._gifColumns = [];
         this._gifColumnHeights = [];
