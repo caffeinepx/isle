@@ -103,6 +103,35 @@ export function formatBatteryChip(battery) {
 }
 
 /** Parses GSConnect's `connectivityReport` org.gtk.Actions state tuple `(ssis)`. */
+
+/** GSConnect's panel shows the network-type icon, not the raw radio name.
+ * LTE is drawn as the 4G icon (network-cellular-4g-symbolic), so the label matches that. */
+export function networkDisplayLabel(networkType, typeIcon = '') {
+    const iconName = String(typeIcon ?? '');
+    if (iconName.includes('network-cellular-4g'))
+        return '4G';
+    if (iconName.includes('network-cellular-5g'))
+        return '5G';
+    if (iconName.includes('network-cellular-3g'))
+        return '3G';
+    if (iconName.includes('network-cellular-2g'))
+        return '2G';
+    if (iconName.includes('network-cellular-edge'))
+        return 'EDGE';
+    if (iconName.includes('network-cellular-gprs'))
+        return 'GPRS';
+    if (iconName.includes('network-cellular-hspa'))
+        return 'HSPA';
+    const type = String(networkType ?? '').trim();
+    if (type === 'LTE')
+        return '4G';
+    if (type === 'UMTS' || type === 'CDMA2000')
+        return '3G';
+    if (type === 'GSM' || type === 'CDMA' || type === 'iDEN')
+        return '2G';
+    return type || 'Cellular';
+}
+
 export function parseConnectivityState(state) {
     if (!Array.isArray(state) || state.length < 4)
         return null;
@@ -113,6 +142,7 @@ export function parseConnectivityState(state) {
         return null;
     return {
         networkType: type || 'Cellular',
+        label: networkDisplayLabel(type, typeof typeIcon === 'string' ? typeIcon : ''),
         typeIcon: typeof typeIcon === 'string' ? typeIcon : '',
         strength: Number.isFinite(strength) ? strength : -1,
         signalIcon: typeof signalIcon === 'string' && signalIcon

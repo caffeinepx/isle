@@ -170,6 +170,7 @@ export class GSConnectClient extends Signals.EventEmitter {
             album: '',
             artUrl: '',
             lengthUs: 0,
+            positionUs: 0,
             canGoNext: false,
             canGoPrevious: false,
             canPlay: true,
@@ -259,6 +260,8 @@ export class GSConnectClient extends Signals.EventEmitter {
             player.artUrl = meta.artUrl;
             player.lengthUs = meta.lengthUs;
         }
+        if (props.Position !== undefined)
+            player.positionUs = Number(props.Position) || 0;
         if (props.CanGoNext !== undefined)
             player.canGoNext = Boolean(props.CanGoNext);
         if (props.CanGoPrevious !== undefined)

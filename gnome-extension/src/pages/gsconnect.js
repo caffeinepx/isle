@@ -77,9 +77,15 @@ class GSConnectPage extends Page {
         this._fallback.add_child(this._fallbackSub);
         this.add_child(this._fallback);
 
-        // Two-column dashboard grid
+        // Top command bar, then a two-column workspace.
         this._grid = new St.BoxLayout({
+            ...VERTICAL,
             style_class: 'isle-phone-grid',
+            x_expand: true,
+            y_expand: true,
+        });
+        this._workspace = new St.BoxLayout({
+            style_class: 'isle-phone-workspace',
             x_expand: true,
             y_expand: true,
         });
@@ -88,7 +94,7 @@ class GSConnectPage extends Page {
             style_class: 'isle-phone-left',
             y_expand: true,
         });
-        this._grid.add_child(this._left);
+        this._workspace.add_child(this._left);
 
         this._buildDeviceCard();
         this._buildMediaCard();
@@ -167,15 +173,14 @@ class GSConnectPage extends Page {
 
     _buildDeviceCard() {
         this._deviceCard = new St.BoxLayout({
-            ...VERTICAL,
             style_class: 'isle-phone-card isle-phone-device-card',
             x_expand: true,
         });
 
         const header = new St.BoxLayout({style_class: 'isle-phone-header', x_expand: true});
         this._phoneIcon = new St.Icon({
-            gicon: icon('isle-smartphone'),
-            icon_size: iconSize(30),
+            gicon: icon('isle-phone-hero'),
+            icon_size: iconSize(36),
             style_class: 'isle-phone-hero-icon',
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -249,24 +254,28 @@ class GSConnectPage extends Page {
         this._deviceCard.add_child(header);
 
         // Quick action pills: Ring, Ping, SMS, Files
-        this._quickRow = new St.BoxLayout({style_class: 'isle-phone-actions', x_expand: true});
+        this._quickRow = new St.BoxLayout({
+            style_class: 'isle-phone-actions',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._actionButtons = {
-            ring: this._makeActionPill('Ring', () => this._runAction('ring', null, null, 'Ringing phone')),
-            ping: this._makeActionPill('Ping', () => this._runAction('ping', 's', 'Ping from Isle', 'Ping sent')),
-            sms: this._makeActionPill('SMS', () => {
+            ring: this._makeIconPill('isle-phone-ring', 'Ring', () => this._runAction('ring')),
+            ping: this._makeIconPill('isle-phone-ping', 'Ping', () => {
+                if (this._runAction('ping', 's', 'Ping from Isle'))
+                    this._flashButton(this._actionButtons.ping, 'Sent');
+            }),
+            sms: this._makeIconPill('isle-phone-sms', 'SMS', () => {
                 if (this._runAction('sms'))
                     this.emit('request-close');
             }),
-            mount: this._makeActionPill('Files', () => this._openFiles()),
+            mount: this._makeIconPill('isle-phone-files', 'Files', () => this._openFiles()),
         };
         for (const btn of Object.values(this._actionButtons))
             this._quickRow.add_child(btn);
         this._deviceCard.add_child(this._quickRow);
-
         this._toastLabel = label('', 'isle-phone-toast', {visible: false});
-        this._deviceCard.add_child(this._toastLabel);
 
-        this._left.add_child(this._deviceCard);
+        this._grid.add_child(this._deviceCard);
     }
 
     _makeActionPill(text, onClick) {
@@ -275,12 +284,68 @@ class GSConnectPage extends Page {
         return btn;
     }
 
+    _makeIconPill(iconName, text, onClick) {
+        const inner = new St.BoxLayout({
+            style_class: 'isle-phone-action-inner',
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        inner.add_child(new St.Icon({
+            gicon: icon(iconName),
+            icon_size: iconSize(14),
+            style_class: 'isle-phone-action-icon',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const textLabel = label(text, 'isle-phone-action-label', {y_align: Clutter.ActorAlign.CENTER});
+        inner.add_child(textLabel);
+        const btn = pressable(new St.Button({
+            style_class: 'isle-phone-pill isle-phone-action-pill',
+            child: inner,
+            can_focus: true,
+        }), {dims: true});
+        btn.connect('clicked', () => onClick());
+        btn._label = textLabel;
+        btn._caption = text;
+        return btn;
+    }
+
+    _flashButton(btn, text) {
+        if (!btn?._label)
+            return;
+        if (btn._label.text !== undefined)
+            btn._label.text = text;
+        else
+            btn._label.label = text;
+        btn.add_style_class_name('isle-phone-pill-flash');
+        if (btn._flashTimer)
+            GLib.source_remove(btn._flashTimer);
+        btn._flashTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            btn._flashTimer = 0;
+            if (!this._destroyed) {
+                if (btn._label.text !== undefined)
+                    btn._label.text = btn._caption;
+                else
+                    btn._label.label = btn._caption;
+                btn.remove_style_class_name('isle-phone-pill-flash');
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _buildMediaCard() {
         this._mediaCard = new St.BoxLayout({
+            ...VERTICAL,
             style_class: 'isle-phone-card isle-phone-media-card',
             x_expand: true,
             visible: false,
         });
+        const mediaHead = new St.BoxLayout({style_class: 'isle-phone-media-head', x_expand: true});
+        mediaHead.add_child(label('Now Playing on Phone', 'isle-phone-card-title', {
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._mediaCard.add_child(mediaHead);
+        this._mediaBody = new St.BoxLayout({style_class: 'isle-phone-media-body', x_expand: true});
 
         this._mediaArt = new St.Bin({
             style_class: 'isle-phone-media-art',
@@ -291,7 +356,7 @@ class GSConnectPage extends Page {
                 style_class: 'isle-phone-media-art-fallback',
             }),
         });
-        this._mediaCard.add_child(this._mediaArt);
+        this._mediaBody.add_child(this._mediaArt);
 
         const info = new St.BoxLayout({
             ...VERTICAL,
@@ -317,7 +382,7 @@ class GSConnectPage extends Page {
         this._mediaArtist = label('', 'isle-phone-media-artist', {x_expand: true});
         this._mediaArtist.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         info.add_child(this._mediaArtist);
-        this._mediaCard.add_child(info);
+        this._mediaBody.add_child(info);
 
         const controls = new St.BoxLayout({
             style_class: 'isle-phone-media-controls',
@@ -335,7 +400,21 @@ class GSConnectPage extends Page {
         controls.add_child(this._mediaPrevBtn);
         controls.add_child(this._mediaPlayBtn);
         controls.add_child(this._mediaNextBtn);
-        this._mediaCard.add_child(controls);
+        this._mediaBody.add_child(controls);
+        this._mediaCard.add_child(this._mediaBody);
+
+        this._mediaProgress = new St.Widget({
+            style_class: 'isle-phone-media-progress',
+            x_expand: true,
+            visible: false,
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this._mediaProgressFill = new St.Widget({
+            style_class: 'isle-phone-media-progress-fill',
+            x_align: Clutter.ActorAlign.START,
+        });
+        this._mediaProgress.add_child(this._mediaProgressFill);
+        info.add_child(this._mediaProgress);
 
         this._lastMediaArtUrl = '';
         this._left.add_child(this._mediaCard);
@@ -383,6 +462,15 @@ class GSConnectPage extends Page {
         setEnabled(this._mediaPrevBtn, player.canGoPrevious);
         setEnabled(this._mediaPlayBtn, player.canPlay || player.canPause);
         setEnabled(this._mediaNextBtn, player.canGoNext);
+        const length = Number(player.lengthUs) || 0;
+        const position = Number(player.positionUs) || 0;
+        if (length > 0) {
+            const share = Math.max(0, Math.min(1, position / length));
+            this._mediaProgress.visible = true;
+            this._mediaProgressFill.width = Math.round(share * Math.max(this._mediaProgress.width, 1));
+        } else {
+            this._mediaProgress.visible = false;
+        }
 
         if (player.artUrl !== this._lastMediaArtUrl) {
             this._lastMediaArtUrl = player.artUrl;
@@ -393,7 +481,7 @@ class GSConnectPage extends Page {
                     if (file.query_exists(null)) {
                         artChild = new St.Icon({
                             gicon: new Gio.FileIcon({file}),
-                            icon_size: iconSize(34),
+                            icon_size: iconSize(64),
                             style_class: 'isle-phone-media-cover',
                         });
                     }
@@ -409,65 +497,70 @@ class GSConnectPage extends Page {
         }
     }
 
+
     _buildClipboardCard() {
-        this._clipCard = new St.BoxLayout({
+        this._utilityCard = new St.BoxLayout({
             ...VERTICAL,
-            style_class: 'isle-phone-card isle-phone-clip-card',
+            style_class: 'isle-phone-card isle-phone-utility-card',
             x_expand: true,
         });
-        const head = new St.BoxLayout({style_class: 'isle-phone-card-head', x_expand: true});
-        head.add_child(new St.Icon({
+
+        this._clipCard = new St.BoxLayout({style_class: 'isle-phone-utility-row', x_expand: true});
+        this._clipCard.add_child(new St.Icon({
             gicon: icon('isle-phone-clipboard'),
             icon_size: iconSize(16),
             style_class: 'isle-phone-card-icon',
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        head.add_child(label('Clipboard', 'isle-phone-card-title', {
+        this._clipCard.add_child(label('Clipboard', 'isle-phone-card-title', {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        this._clipToast = label('', 'isle-phone-inline-toast', {
+        const clipActions = new St.BoxLayout({
+            style_class: 'isle-phone-utility-actions',
             y_align: Clutter.ActorAlign.CENTER,
-            visible: false,
         });
-        head.add_child(this._clipToast);
-        this._clipCard.add_child(head);
+        this._pushBtn = this._makeActionPill('Push', () => {
+            if (this._runAction('clipboardPush'))
+                this._flashButton(this._pushBtn, 'Pushed');
+        });
+        this._pullBtn = this._makeActionPill('Pull', () => {
+            if (this._runAction('clipboardPull'))
+                this._flashButton(this._pullBtn, 'Pulled');
+        });
+        this._pushBtn._label = this._pushBtn;
+        this._pushBtn._caption = 'Push';
+        this._pullBtn._label = this._pullBtn;
+        this._pullBtn._caption = 'Pull';
+        clipActions.add_child(this._pushBtn);
+        clipActions.add_child(this._pullBtn);
+        this._clipCard.add_child(clipActions);
+        this._utilityCard.add_child(this._clipCard);
 
-        const row = new St.BoxLayout({style_class: 'isle-phone-btn-row', x_expand: true});
-        this._pushBtn = this._makeActionPill('Push', () => this._runAction('clipboardPush', null, null, 'Pushed', true));
-        this._pullBtn = this._makeActionPill('Pull', () => this._runAction('clipboardPull', null, null, 'Pulled', true));
-        row.add_child(this._pushBtn);
-        row.add_child(this._pullBtn);
-        this._clipCard.add_child(row);
-
-        this._left.add_child(this._clipCard);
-    }
-
-    _buildShareCard() {
-        this._shareCard = new St.BoxLayout({
-            ...VERTICAL,
-            style_class: 'isle-phone-card isle-phone-share-card',
+        this._utilityDivider = new St.Widget({
+            style_class: 'isle-phone-utility-divider',
             x_expand: true,
         });
-        this._shareCard.add_child(label('Quick Share', 'isle-phone-card-title'));
+        this._utilityCard.add_child(this._utilityDivider);
 
-        const btnContent = new St.BoxLayout({
-            style_class: 'isle-phone-share-btn-inner',
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        btnContent.add_child(new St.Icon({
+        this._shareCard = new St.BoxLayout({style_class: 'isle-phone-utility-row', x_expand: true});
+        this._shareCard.add_child(new St.Icon({
             gicon: icon('isle-share-file'),
-            icon_size: iconSize(15),
-            style_class: 'isle-phone-share-icon',
+            icon_size: iconSize(16),
+            style_class: 'isle-phone-card-icon',
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        btnContent.add_child(label('Click to send a file', 'isle-phone-share-text', {
+        this._shareCard.add_child(label('Quick Share', 'isle-phone-card-title', {
+            x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
+        const shareActions = new St.BoxLayout({
+            style_class: 'isle-phone-utility-actions',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._shareBtn = pressable(new St.Button({
             style_class: 'isle-phone-pill isle-phone-share-btn',
-            child: btnContent,
+            label: 'Send file',
             x_expand: true,
             can_focus: true,
         }), {dims: true});
@@ -475,9 +568,15 @@ class GSConnectPage extends Page {
             if (this._runAction('share'))
                 this.emit('request-close');
         });
-        this._shareCard.add_child(this._shareBtn);
+        shareActions.add_child(this._shareBtn);
+        this._shareCard.add_child(shareActions);
+        this._utilityCard.add_child(this._shareCard);
 
-        this._left.add_child(this._shareCard);
+        this._clipToast = label('', 'isle-phone-inline-toast', {visible: false});
+        this._left.add_child(this._utilityCard);
+    }
+
+    _buildShareCard() {
     }
 
     _buildNotificationsPanel() {
@@ -531,7 +630,8 @@ class GSConnectPage extends Page {
         this._notifsScroll.set_child(this._notifsList);
         this._notifsCard.add_child(this._notifsScroll);
 
-        this._grid.add_child(this._notifsCard);
+        this._workspace.add_child(this._notifsCard);
+        this._grid.add_child(this._workspace);
     }
 
     _activeDevice() {
@@ -693,7 +793,7 @@ class GSConnectPage extends Page {
         // Signal / cellular indicator
         if (device.connected && device.connectivity) {
             this._signalIcon.gicon = icon(device.connectivity.signalIcon);
-            this._signalLabel.text = device.connectivity.networkType;
+            this._signalLabel.text = device.connectivity.label || device.connectivity.networkType;
             this._signalBox.visible = true;
         } else {
             this._signalBox.visible = false;
@@ -726,6 +826,8 @@ class GSConnectPage extends Page {
 
         this._shareCard.visible = showShare;
         setEnabled(this._shareBtn, this._hasAction(device, 'share'));
+        this._utilityDivider.visible = showClipboard && showShare;
+        this._utilityCard.visible = showClipboard || showShare;
 
         this._notifsCard.visible = showNotifications;
         this._left.x_expand = !showNotifications;
@@ -766,7 +868,7 @@ class GSConnectPage extends Page {
     _buildNotificationCard(device, notification, draftText, restoreFocus) {
         const card = new St.BoxLayout({
             ...VERTICAL,
-            style_class: 'isle-phone-notif-card',
+            style_class: 'isle-phone-notif-row',
             x_expand: true,
         });
 

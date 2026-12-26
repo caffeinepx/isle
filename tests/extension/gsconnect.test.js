@@ -13,6 +13,7 @@ import {
     hasActivePhoneMedia,
     isGSConnectMprisName,
     isPhoneSftpUri,
+    networkDisplayLabel,
     isPhoneNotification,
     parseBatteryState,
     parseConnectivityState,
@@ -91,6 +92,7 @@ test('connectivity state parsing handles LTE/5G tuples and invalid inputs', () =
         parseConnectivityState(['LTE', 'network-cellular-4g-symbolic', 3, 'network-cellular-signal-good-symbolic']),
         {
             networkType: 'LTE',
+            label: '4G',
             typeIcon: 'network-cellular-4g-symbolic',
             strength: 3,
             signalIcon: 'network-cellular-signal-good-symbolic',
@@ -165,4 +167,12 @@ test('phone SFTP mount URIs are recognized on GSConnect ports only', () => {
 test('a stopped phone player with a track still counts as phone media', () => {
     assert.equal(hasActivePhoneMedia({status: 'Stopped', title: 'Виртуальная любовь'}), true);
     assert.equal(hasActivePhoneMedia({status: 'Stopped', title: ''}), false);
+});
+
+test('GSConnect LTE is labelled 4G, matching the 4G network-type icon', () => {
+    assert.equal(networkDisplayLabel('LTE', 'network-cellular-4g-symbolic'), '4G');
+    assert.equal(networkDisplayLabel('5G', 'network-cellular-5g-symbolic'), '5G');
+    assert.equal(networkDisplayLabel('UMTS', 'network-cellular-3g-symbolic'), '3G');
+    assert.equal(networkDisplayLabel('HSPA', 'network-cellular-hspa-symbolic'), 'HSPA');
+    assert.equal(networkDisplayLabel('EDGE', 'network-cellular-edge-symbolic'), 'EDGE');
 });
