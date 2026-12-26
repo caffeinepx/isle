@@ -11,7 +11,7 @@ import {DEFAULT_ORDER} from '../../gnome-extension/src/pageOrder.js';
 import {textZoom} from '../../gnome-extension/src/textSizeRules.js';
 
 // Weather has a tab and no Home card, as Shelf does.
-const ALL = DEFAULT_ORDER.filter(name => name !== 'home' && name !== 'shelf' && name !== 'weather' && name !== 'emoji');
+const ALL = DEFAULT_ORDER.filter(name => name !== 'home' && name !== 'shelf' && name !== 'weather' && name !== 'emoji' && name !== 'gsconnect');
 const DISPLAYS = [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 const SHOULDER = 22;
 

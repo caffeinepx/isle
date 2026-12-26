@@ -2959,3 +2959,275 @@
 #isleIsland.isle-light .isle-emoji-empty { color: rgba(0, 0, 0, 0.55); }
 #isleIsland.isle-light .isle-gif-card { background-color: rgba(0, 0, 0, 0.07); }
 #isleIsland.isle-light .isle-gif-credit { color: rgba(0, 0, 0, 0.45); }
+
+
+/* ── Phone (GSConnect) dashboard ─────────────────────────────────────────── */
+.isle-phone-page {
+  padding: 6px 10px 10px;
+}
+.isle-phone-fallback {
+  spacing: 6px;
+  padding: 20px;
+}
+.isle-phone-fallback-icon { margin-bottom: 4px; }
+.isle-phone-fallback-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+.isle-phone-fallback-sub {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  max-width: 300px;
+  text-align: center;
+}
+.isle-phone-grid { spacing: 8px; }
+.isle-phone-workspace { spacing: 8px; }
+.isle-phone-left {
+  spacing: 8px;
+  min-width: 0;
+}
+.isle-phone-notifs-card,
+.isle-phone-notifs-scroll,
+.isle-phone-notifs-list,
+.isle-phone-notif-row,
+.isle-phone-notif-top,
+.isle-phone-notif-title,
+.isle-phone-notif-body {
+  min-width: 0;
+}
+.isle-phone-left-full { width: auto; }
+.isle-phone-card {
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 10px 12px;
+  spacing: 8px;
+}
+.isle-phone-device-card {
+  padding: 8px 12px;
+}
+.isle-phone-header {
+  spacing: 10px;
+}
+.isle-phone-meta { spacing: 3px; }
+.isle-phone-title-row { spacing: 4px; }
+.isle-phone-name {
+  font-size: 15px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.96);
+}
+.isle-phone-switch { padding: 2px 4px; border-radius: 6px; }
+.isle-phone-status-strip { spacing: 10px; }
+.isle-phone-stat { spacing: 4px; }
+.isle-phone-stat-icon { color: rgba(255, 255, 255, 0.72); }
+.isle-phone-stat-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+}
+.isle-phone-bat-text { font-size: 11.5px; font-weight: 600; }
+.isle-phone-bat-high .isle-phone-bat-icon,
+.isle-phone-bat-high .isle-phone-bat-text { color: #34D399; }
+.isle-phone-bat-mid .isle-phone-bat-icon,
+.isle-phone-bat-mid .isle-phone-bat-text { color: #FACC15; }
+.isle-phone-bat-low .isle-phone-bat-icon,
+.isle-phone-bat-low .isle-phone-bat-text { color: #F87171; }
+.isle-phone-bat-unknown .isle-phone-bat-icon,
+.isle-phone-bat-unknown .isle-phone-bat-text { color: rgba(255, 255, 255, 0.55); }
+
+.isle-phone-actions { spacing: 6px; }
+.isle-phone-action-inner { spacing: 6px; }
+.isle-phone-action-icon { color: rgba(255, 255, 255, 0.86); }
+.isle-phone-action-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+.isle-phone-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition-duration: 100ms;
+}
+.isle-phone-pill:hover, .isle-phone-pill:focus {
+  background-color: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.isle-phone-pill-sent {
+  background-color: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #4ade80;
+}
+.isle-phone-pill-sent .isle-phone-action-icon,
+.isle-phone-pill-sent .isle-phone-action-label {
+  color: #4ade80;
+}
+.isle-phone-card-icon { color: rgba(255, 255, 255, 0.82); }
+.isle-phone-card-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.isle-phone-media-card { padding: 8px 12px; }
+.isle-phone-media-stack { spacing: 6px; }
+.isle-phone-media-art {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.isle-phone-media-art-fallback { color: rgba(255, 255, 255, 0.6); }
+.isle-phone-media-info { spacing: 3px; }
+.isle-phone-media-top { spacing: 3px; }
+.isle-phone-media-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  text-align: center;
+  margin-top: 4px;
+}
+.isle-phone-media-artist {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+.isle-phone-media-controls { spacing: 10px; margin-top: 2px; }
+.isle-phone-media-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+}
+.isle-phone-media-play {
+  width: 38px;
+  height: 38px;
+  background-color: rgba(255, 255, 255, 0.10);
+}
+
+.isle-phone-utility-card { spacing: 0px; padding: 4px 12px; }
+.isle-phone-utility-row {
+  spacing: 8px;
+  padding: 8px 0;
+}
+.isle-phone-utility-actions {
+  spacing: 6px;
+}
+.isle-phone-utility-divider {
+  height: 1px;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.isle-phone-notifs-card { padding: 10px 12px; spacing: 6px; }
+.isle-phone-notifs-head { spacing: 8px; }
+.isle-phone-count-badge {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.82);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.isle-phone-clear-btn { padding: 3px 9px; font-size: 11px; }
+.isle-phone-notifs-empty {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.42);
+}
+.isle-phone-notifs-list { spacing: 0px; }
+.isle-phone-notif-row {
+  padding: 8px 2px;
+  spacing: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.isle-phone-notif-top { spacing: 7px; }
+.isle-phone-notif-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+.isle-phone-notif-body {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.68);
+}
+.isle-phone-reply-btn { padding: 2px 9px; font-size: 11px; }
+.isle-phone-dismiss-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.62);
+  background-color: transparent;
+  border: none;
+}
+.isle-phone-dismiss-btn:hover {
+  color: rgba(255, 255, 255, 0.95);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+.isle-phone-reply-row { spacing: 6px; margin-top: 3px; }
+.isle-phone-reply-entry {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  color: #ffffff;
+  caret-color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.isle-phone-send-btn { padding: 4px 10px; font-size: 11px; }
+
+#isleIsland.isle-glass-cards .isle-phone-card {
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+#isleIsland.isle-light .isle-phone-card {
+  background-color: rgba(0, 0, 0, 0.035);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+#isleIsland.isle-light .isle-phone-name,
+#isleIsland.isle-light .isle-phone-card-title,
+#isleIsland.isle-light .isle-phone-notif-title,
+#isleIsland.isle-light .isle-phone-media-title,
+#isleIsland.isle-light .isle-phone-fallback-title,
+#isleIsland.isle-light .isle-phone-action-label {
+  color: rgba(0, 0, 0, 0.88);
+}
+#isleIsland.isle-light .isle-phone-card-icon,
+#isleIsland.isle-light .isle-phone-action-icon,
+#isleIsland.isle-light .isle-phone-stat-icon {
+  color: rgba(0, 0, 0, 0.72);
+}
+#isleIsland.isle-light .isle-phone-stat-text,
+#isleIsland.isle-light .isle-phone-notif-body {
+  color: rgba(0, 0, 0, 0.68);
+}
+#isleIsland.isle-light .isle-phone-media-artist,
+#isleIsland.isle-light .isle-phone-fallback-sub,
+#isleIsland.isle-light .isle-phone-notifs-empty {
+  color: rgba(0, 0, 0, 0.5);
+}
+#isleIsland.isle-light .isle-phone-pill {
+  color: rgba(0, 0, 0, 0.84);
+  background-color: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+#isleIsland.isle-light .isle-phone-count-badge {
+  color: rgba(0, 0, 0, 0.8);
+  background-color: rgba(0, 0, 0, 0.07);
+}
+#isleIsland.isle-light .isle-phone-utility-divider,
+#isleIsland.isle-light .isle-phone-notif-row {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+#isleIsland.isle-light .isle-phone-reply-entry {
+  color: rgba(0, 0, 0, 0.9);
+  caret-color: rgba(0, 0, 0, 0.9);
+  background-color: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}

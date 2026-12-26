@@ -7,6 +7,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as Signals from 'resource:///org/gnome/shell/misc/signals.js';
 
+import {isPhoneNotification, parseNotificationId, shouldRouteNotification} from './gsconnectRules.js';
+
 /** GNOME's calendar reminders, whose window Isle's own event alerts stand in for: Evolution's, and since
  * GNOME 51 the shell's calendar server's own, with the same ids. */
 const CALENDAR_REMINDERS = ['org.gnome.Evolution-alarm-notify', 'org.gnome.Shell.CalendarServer'];
@@ -33,6 +35,10 @@ export class NotificationCenter extends Signals.EventEmitter {
         // Held for it through the lock screen: the block is this centre's from here.
         block.held = false;
         this._eventAlertsChanged = isleSettings.connect('changed::event-alerts', () => this.dropReminders());
+        this._routePhoneChanged = isleSettings.connect('changed::gsconnect-route-notifications', () => {
+            this.emit('changed');
+            this.emit('seen-changed');
+        });
 
         for (const source of this._tray.getSources())
             this._watch(source);
@@ -40,23 +46,43 @@ export class NotificationCenter extends Signals.EventEmitter {
         this._sourceRemoved = this._tray.connect('source-removed', (_tray, source) => this._unwatch(source));
     }
 
-    /** All notifications, newest first. */
+    /** All non-routed notifications, newest first. */
     get notifications() {
-        const all = [...this._sources.keys()].flatMap(source => source.notifications);
+        const all = [...this._sources.keys()].flatMap(source =>
+            source.notifications.filter(notification => !this._isRoutedToPhone(source, notification)));
         return all.sort((a, b) => b.datetime.compare(a.datetime));
     }
 
-    /** How many are not seen yet. */
+    /** Live GSConnect phone notifications for `deviceId`, newest first. */
+    phoneNotifications(deviceId) {
+        if (!deviceId)
+            return [];
+        const all = [];
+        for (const source of this._sources.keys()) {
+            const app = this._sourceAppId(source);
+            for (const notification of source.notifications) {
+                if (isPhoneNotification(app, notification.id) &&
+                    parseNotificationId(notification.id).deviceId === deviceId)
+                    all.push(notification);
+            }
+        }
+        return all.sort((a, b) => b.datetime.compare(a.datetime));
+    }
+
+    /** How many non-routed notifications are not seen yet. */
     get unseenCount() {
         let count = 0;
-        for (const source of this._sources.keys())
-            count += source.notifications.filter(notification => !notification.acknowledged).length;
+        for (const source of this._sources.keys()) {
+            count += source.notifications.filter(notification =>
+                !notification.acknowledged && !this._isRoutedToPhone(source, notification)).length;
+        }
         return count;
     }
 
     /** Whether the unread dot shows. */
     get hasUnseen() {
-        return [...this._sources.keys()].some(source => source.notifications.some(n => !n.acknowledged));
+        return [...this._sources.keys()].some(source =>
+            source.notifications.some(n => !n.acknowledged && !this._isRoutedToPhone(source, n)));
     }
 
     /** Do Not Disturb: GNOME's "show banners" turned off. */
@@ -78,7 +104,8 @@ export class NotificationCenter extends Signals.EventEmitter {
 
     /** Marks every notification as seen, clearing the unread dot. */
     acknowledgeAll() {
-        const unseen = [...this._sources.keys()].flatMap(source => source.notifications)
+        const unseen = [...this._sources.keys()].flatMap(source =>
+            source.notifications.filter(notification => !this._isRoutedToPhone(source, notification)))
             .filter(notification => !notification.acknowledged);
         unseen.forEach(notification => (notification.acknowledged = true));
         if (unseen.length)
@@ -121,6 +148,7 @@ export class NotificationCenter extends Signals.EventEmitter {
             }),
             source.connect('notification-removed', () => this.emit('changed')),
             source.connect('notification-request-banner', (_source, notification) => {
+                // Phone notifications routed to the Phone page still get Isle's heads-up peek.
                 if (!this._standsInFor(source, notification))
                     this._onBannerRequest(notification);
             }),
@@ -150,8 +178,21 @@ export class NotificationCenter extends Signals.EventEmitter {
 
     /** Whether `notification` is a calendar reminder Isle's own event alert stands in for: clicked, they opened a
      * window of their own, and came on top of Isle's, which has the meeting's Join. */
+    _sourceAppId(source) {
+        return source?.policy?.id ?? source?.app?.get_id?.()?.replace(/\.desktop$/, '') ?? '';
+    }
+
+    /** Whether `notification` is a GSConnect phone notification routed to the Phone page instead of Notifications. */
+    _isRoutedToPhone(source, notification) {
+        return shouldRouteNotification(
+            this._sourceAppId(source),
+            notification?.id ?? '',
+            this._isleSettings.get_boolean('gsconnect-route-notifications')
+        );
+    }
+
     _standsInFor(source, notification) {
-        const app = source.policy?.id ?? source.app?.get_id?.()?.replace(/\.desktop$/, '');
+        const app = this._sourceAppId(source);
         if (!CALENDAR_REMINDERS.includes(app) || !this._isleSettings.get_boolean('event-alerts') || this.dnd)
             return false;
         // Their id: the calendar, the event, its recurrence (if any) and the alarm's time, a line each.
@@ -228,6 +269,7 @@ export class NotificationCenter extends Signals.EventEmitter {
             this._unwatch(source);
         this._settings.disconnect(this._settingsChanged);
         this._isleSettings.disconnect(this._bannersChanged);
+        this._isleSettings.disconnect(this._routePhoneChanged);
         this._isleSettings.disconnect(this._eventAlertsChanged);
         block.centres--;
         if (block.on && !block.held)

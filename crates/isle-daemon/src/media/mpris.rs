@@ -24,6 +24,8 @@ use crate::clock::now_ms;
 const NAME_PREFIX: &str = "org.mpris.MediaPlayer2.";
 /// playerctld re-exports other players; listening to it would duplicate them.
 const IGNORED: &[&str] = &["org.mpris.MediaPlayer2.playerctld"];
+/// GSConnect exports remote phone players under this prefix; they belong on the Phone page when separated.
+const GSCONNECT_PREFIX: &str = "org.mpris.mediaplayer2.gsconnect.";
 const OBJECT_PATH: &str = "/org/mpris/MediaPlayer2";
 /// A player sets its properties one by one when a song changes: those coming this close together are read
 /// once.
@@ -256,6 +258,8 @@ struct Watcher {
     polling: Option<OwnedBusName>,
     /// Who turned watching on (GNOME Shell), and the task that waits for it to leave the bus.
     watched_by: Option<(OwnedUniqueName, AbortHandle)>,
+    /// Whether GSConnect phone MPRIS players are excluded from system media.
+    separate_phone_media: bool,
 }
 
 /// Runs forever, keeping `iface` in sync with the active player and acting on its `wished`.
@@ -299,10 +303,11 @@ pub async fn watch(
         poll_failed: false,
         polling: None,
         watched_by: None,
+        separate_phone_media: true,
     };
 
     for name in dbus.list_names().await? {
-        if is_player(name.as_str()) {
+        if is_player(name.as_str(), watcher.separate_phone_media) {
             watcher.add(name).await;
         }
     }
@@ -322,7 +327,7 @@ pub async fn watch(
                 else {
                     continue;
                 };
-                if !is_player(&name) {
+                if !is_player(&name, watcher.separate_phone_media) {
                     continue;
                 }
                 let Ok(name) = OwnedBusName::try_from(name) else { continue };
@@ -331,7 +336,25 @@ pub async fn watch(
                     watcher.add(name).await;
                 }
             }
-            Some(wish) = wished.recv() => watcher.wish(wish),
+            Some(wish) = wished.recv() => match wish {
+                Wish::SeparatePhoneMedia(separate) if separate != watcher.separate_phone_media => {
+                    watcher.separate_phone_media = separate;
+                    if separate {
+                        watcher.players.retain(|name, _| !is_gsconnect_player(name.as_str()));
+                        if watcher.chosen.as_ref().is_some_and(|name| is_gsconnect_player(name.as_str())) {
+                            watcher.chosen = None;
+                        }
+                    } else if let Ok(names) = dbus.list_names().await {
+                        for name in names {
+                            if is_gsconnect_player(name.as_str()) {
+                                watcher.add(name).await;
+                            }
+                        }
+                    }
+                }
+                Wish::SeparatePhoneMedia(_) => {}
+                other => watcher.wish(other),
+            },
             Some(event) = received.recv() => match event {
                 // Nothing to publish until it is read.
                 Event::Player { name, seeked } => {
@@ -412,9 +435,17 @@ fn web_app_id(name: &str) -> Option<&str> {
     (numbered && !id.is_empty()).then_some(id)
 }
 
-/// An MPRIS name, but not playerctld's copies of other players.
-fn is_player(name: &str) -> bool {
-    name.starts_with(NAME_PREFIX) && !IGNORED.contains(&name)
+/// Whether an MPRIS bus name is a GSConnect phone player.
+fn is_gsconnect_player(name: &str) -> bool {
+    name.len() > GSCONNECT_PREFIX.len()
+        && name[..GSCONNECT_PREFIX.len()].eq_ignore_ascii_case(GSCONNECT_PREFIX)
+}
+
+/// An MPRIS name, excluding playerctld's copies and (when separated) GSConnect phone players.
+fn is_player(name: &str, separate_phone_media: bool) -> bool {
+    name.starts_with(NAME_PREFIX)
+        && !IGNORED.contains(&name)
+        && !(separate_phone_media && is_gsconnect_player(name))
 }
 
 /// Awaits a call to a player, giving up after [`PLAYER_TIMEOUT`].
@@ -832,6 +863,7 @@ impl Watcher {
             }
             Wish::LyricsNetease(_) => {}
             Wish::Watching(watching, by) => self.set_watching(watching, by),
+            Wish::SeparatePhoneMedia(_) => {}
             Wish::Dismiss => {
                 if let Some(name) = self.active_name().cloned() {
                     if self.chosen.as_ref() == Some(&name) {
@@ -2820,5 +2852,16 @@ mod bus_tests {
         let before = player.reads();
         sleep(Duration::from_millis(2500)).await;
         assert_eq!(player.reads() - before, 0);
+    }
+
+    #[test]
+    fn gsconnect_players_are_filtered_when_separated() {
+        use crate::media::mpris::{is_gsconnect_player, is_player};
+        let phone = "org.mpris.MediaPlayer2.GSConnect.Pixel9Spotify";
+        assert!(is_gsconnect_player(phone));
+        assert!(!is_player(phone, true));
+        assert!(is_player(phone, false));
+        assert!(!is_gsconnect_player("org.mpris.MediaPlayer2.spotify"));
+        assert!(is_player("org.mpris.MediaPlayer2.spotify", true));
     }
 }

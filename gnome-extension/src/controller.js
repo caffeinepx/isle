@@ -54,7 +54,10 @@ import {TasksPage} from './pages/tasks.js';
 import {TimerPage} from './pages/timer.js';
 import {UsagePage} from './pages/usage.js';
 import {SystemPage} from './pages/system.js';
+import {GSConnectClient} from './gsconnect.js';
+import {shouldRouteNotification} from './gsconnectRules.js';
 import {EmojiPage} from './pages/emoji.js';
+import {GSConnectPage} from './pages/gsconnect.js';
 import {WeatherPage} from './pages/weather.js';
 import {ReminderWatcher} from './reminders.js';
 import * as Theme from './theme.js';
@@ -168,7 +171,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'emoji', 'apps',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'emoji', 'gsconnect', 'apps',
     'devices', 'usage', 'system'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -333,6 +336,7 @@ export class Controller {
             this._settings.set_boolean('system-alerts', true);
         }
         this._notifications = new NotificationCenter(this._settings);
+        this._gsconnect = new GSConnectClient();
         this._notifications.remindsOf = id => this._expanded?.pageNamed('calendar')?.remindsOf(id) ?? false;
         this._privacy = new PrivacyMonitor(this._daemon);
         this._call = new CallMonitor(this._privacy, this._settings);
@@ -350,6 +354,7 @@ export class Controller {
         this._bmsFollow = new BmsFollow(this._settings, () => this._syncTheme());
         this._syncTheme();
         this._compact = new CompactView(this._daemon, this._settings, this._privacy, this._call);
+        this._compact.setPhoneMedia(this._gsconnect);
         // Two, taking turns: a new alert fades in over the one it replaces, rather than swapping in a frame.
         this._peeks = [new PeekView(), new PeekView()];
         this._peek = this._peeks[0];
@@ -505,6 +510,7 @@ export class Controller {
             () => new CalendarPage(this._daemon, this._settings, size),
             () => new WeatherPage(this._daemon, this._settings, size),
             () => new EmojiPage(this._daemon, this._settings, size),
+            () => new GSConnectPage(this._daemon, this._notifications, this._gsconnect, this._settings, size),
             () => new AppsPage(this._daemon, this._appUsage, size),
             () => new DevicesPage(this._daemon, this._settings, size),
             () => new UsagePage(this._daemon, this._settings, size),
@@ -961,14 +967,29 @@ export class Controller {
 
         // GNOME's notifications appear in the island instead of as banners.
         const notifications = this._notifications;
-        const alertFor = notification => Alerts.notification(notification,
-            notification.urgency === MessageTray.Urgency.CRITICAL, this._settings.get_int('notification-seconds'), {
-                // Its sound as it comes; read once someone is there to see it (see `_timeAlert`).
-                onShown: () => notification.playSound(),
-                onSeen: () => notifications.acknowledge(notification),
-                // Taken back by its app: it goes from the island too.
-                onWithdrawn: key => !this._destroying && this._withdrawAlert(key),
-            }, this._sharing);
+        const alertFor = notification => {
+            const alert = Alerts.notification(notification,
+                notification.urgency === MessageTray.Urgency.CRITICAL, this._settings.get_int('notification-seconds'), {
+                    // Its sound as it comes; read once someone is there to see it (see `_timeAlert`).
+                    onShown: () => notification.playSound(),
+                    onSeen: () => notifications.acknowledge(notification),
+                    // Taken back by its app: it goes from the island too.
+                    onWithdrawn: key => !this._destroying && this._withdrawAlert(key),
+                }, this._sharing);
+            const source = notification.source;
+            const app = source?.policy?.id ?? source?.app?.get_id?.()?.replace(/\.desktop$/, '') ?? '';
+            if (shouldRouteNotification(app, notification.id ?? '', this._settings.get_boolean('gsconnect-route-notifications'))) {
+                alert.page = 'gsconnect';
+                const fresh = alert.fresh;
+                alert.fresh = sharedNow => {
+                    const next = fresh(sharedNow);
+                    if (next)
+                        next.page = 'gsconnect';
+                    return next;
+                };
+            }
+            return alert;
+        };
         notifications.connect('banner', (_center, notification) => this._post(alertFor(notification)));
         // Its text changed while unread: its alert, on screen or waiting, says the new one (without sounding again).
         notifications.connect('updated', (_center, notification) => {
@@ -1672,6 +1693,7 @@ export class Controller {
     _syncLyrics() {
         // Before the lyrics are turned on: the first lookup then knows where it may ask. An isled from before
         // NetEase (Isle updated, isled not yet restarted) refuses it, and looks on LRCLIB alone.
+        this._daemon.attemptQuietly('media', 'SetSeparatePhoneMedia', this._settings.get_boolean('gsconnect-separate-media'));
         this._daemon.attemptQuietly('media', 'SetLyricsNetease', this._settings.get_boolean('lyrics-netease'));
         this._daemon.call('media', 'SetLyrics', this._settings.get_boolean('lyrics-online') &&
             !this._settings.get_strv('hidden-pages').includes('music'));
@@ -2457,7 +2479,9 @@ export class Controller {
     /** The page of the closed island's sign under the pointer (the timer, the song, the call, the bell), if it has
      * one to open: a click there opens that page rather than the one the island would pick. */
     _pagePointedAt() {
-        const name = this._compact.pageUnder(...global.get_pointer());
+        let name = this._compact.pageUnder(...global.get_pointer());
+        if (name === 'music' && this._compact.phoneDrivesPill)
+            name = 'gsconnect';
         return name && this._expanded.pageNamed(name) && !this._expanded.pageNamed(name).hidden ? name : null;
     }
 
@@ -4090,6 +4114,7 @@ export class Controller {
         this._call.destroy();
         this._privacy.destroy();
         this._audio.destroy();
+        this._gsconnect.destroy();
         this._notifications.destroy();
         this._topBar.destroy();
         this._otherBars.destroy();

@@ -5,6 +5,7 @@
 // plus Discord-style masonry Giphy GIF search with Favorites and hover-only Copy Link / Favorite actions.
 
 import Clutter from 'gi://Clutter';
+import Gdk from 'gi://Gdk?version=4.0';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -22,15 +23,19 @@ import {
     skinToneSample,
 } from '../emojiData.js';
 import {
+    animatedPreviewUrl,
     buildGiphyUrl,
+    gifFrameDelayMs,
     isFavoriteGif,
     layoutMasonry,
     parseFavoriteGifs,
+    parseGiphyPagination,
     parseGiphyResponse,
     serializeFavoriteGifs,
+    shouldLoadMoreGifs,
     toggleFavoriteGif,
 } from '../giphyRules.js';
-import {Picture, icon, iconButton, label, pressable} from '../widgets.js';
+import {icon, iconButton, label, pressable} from '../widgets.js';
 import {Page} from './page.js';
 
 const GIF_SEARCH_DEBOUNCE_MS = 350;
@@ -42,6 +47,121 @@ const LARGE_THRESHOLD_HEIGHT = 180;
 function safeCacheName(id) {
     return String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
 }
+
+
+/** Animated GIF preview drawn with GdkPixbufAnimation, clipped to the card. */
+const AnimatedGif = GObject.registerClass(
+class AnimatedGif extends St.DrawingArea {
+    _init(frame) {
+        super._init({x_expand: true, y_expand: true});
+        this._frame = frame;
+        this._anim = null;
+        this._iter = null;
+        this._pixbuf = null;
+        this._timer = 0;
+        this._paused = true;
+        this._static = true;
+        this.connect('destroy', () => this.stop());
+    }
+
+    load(path) {
+        this.stop();
+        try {
+            this._anim = GdkPixbuf.PixbufAnimation.new_from_file(path);
+            this._iter = this._anim.get_iter(null);
+            this._pixbuf = this._iter.get_pixbuf()?.copy() ?? null;
+            this._static = this._anim.is_static_image();
+        } catch {
+            this._anim = null;
+            this._pixbuf = null;
+            return false;
+        }
+        this.queue_repaint();
+        return Boolean(this._pixbuf);
+    }
+
+    get staticImage() {
+        return this._static;
+    }
+
+    play() {
+        this._paused = false;
+        this._schedule();
+    }
+
+    pause() {
+        this._paused = true;
+        this._clearTimer();
+    }
+
+    stop() {
+        this.pause();
+        this._anim = null;
+        this._iter = null;
+        this._pixbuf = null;
+    }
+
+    _clearTimer() {
+        if (this._timer) {
+            GLib.source_remove(this._timer);
+            this._timer = 0;
+        }
+    }
+
+    _schedule() {
+        if (this._paused || this._static || !this._iter || this._timer)
+            return;
+        const delay = gifFrameDelayMs(this._iter.get_delay_time());
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+            this._timer = 0;
+            if (this._paused || !this._iter)
+                return GLib.SOURCE_REMOVE;
+            try {
+                this._iter.advance(null);
+                this._pixbuf = this._iter.get_pixbuf()?.copy() ?? this._pixbuf;
+                this.queue_repaint();
+            } catch {
+                return GLib.SOURCE_REMOVE;
+            }
+            this._schedule();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    vfunc_allocate(_box) {
+        const frame = this._frame.get_allocation_box();
+        super.vfunc_allocate(Clutter.ActorBox.new(0, 0, frame.get_width(), frame.get_height()));
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [width, height] = this.get_surface_size();
+        const pixbuf = this._pixbuf;
+        if (pixbuf && width > 0 && height > 0) {
+            const node = this._frame.get_theme_node();
+            const radii = [St.Corner.TOPLEFT, St.Corner.TOPRIGHT, St.Corner.BOTTOMRIGHT, St.Corner.BOTTOMLEFT]
+                .map(corner => node.get_border_radius(corner));
+            const pw = pixbuf.get_width();
+            const ph = pixbuf.get_height();
+            const scale = Math.max(width / pw, height / ph);
+            const x = (width - pw * scale) / 2;
+            const y = (height - ph * scale) / 2;
+            cr.newPath();
+            const [tl, tr, br, bl] = radii;
+            if (tl > 0) cr.arc(tl, tl, tl, Math.PI, 3 * Math.PI / 2); else cr.moveTo(0, 0);
+            if (tr > 0) cr.arc(width - tr, tr, tr, 3 * Math.PI / 2, 2 * Math.PI); else cr.lineTo(width, 0);
+            if (br > 0) cr.arc(width - br, height - br, br, 0, Math.PI / 2); else cr.lineTo(width, height);
+            if (bl > 0) cr.arc(bl, height - bl, bl, Math.PI / 2, Math.PI); else cr.lineTo(0, height);
+            cr.closePath();
+            cr.clip();
+            cr.translate(x, y);
+            cr.scale(scale, scale);
+            Gdk.cairo_set_source_pixbuf(cr, pixbuf, 0, 0);
+            cr.paint();
+        }
+        cr.$dispose();
+    }
+});
 
 export const EmojiPage = GObject.registerClass(
 class EmojiPage extends Page {
@@ -65,10 +185,20 @@ class EmojiPage extends Page {
 
         this._session = new Soup.Session({timeout: 15});
         this._gifFetchCancel = null;
+        this._gifMoreCancel = null;
+        this._gifPlaybackIdle = 0;
         this._previewCancels = new Set();
         this._copyCancel = null;
         this._gifItems = [];
         this._gifQuery = '';
+        this._gifOffset = 0;
+        this._gifTotal = 0;
+        this._gifLoadingMore = false;
+        this._gifGeneration = 0;
+        this._gifPlayers = [];
+        this._gifColumns = [];
+        this._gifColumnHeights = [];
+        this._gifMoreLabel = null;
 
         this._cacheDir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'isle', 'giphy']);
         this._favDir = GLib.build_filenamev([GLib.get_user_data_dir(), 'isle']);
@@ -180,6 +310,7 @@ class EmojiPage extends Page {
                 this._renderEmojis();
         } else {
             this._refreshGifView();
+            this._syncGifPlayback();
         }
     }
 
@@ -189,12 +320,14 @@ class EmojiPage extends Page {
             global.stage.set_key_focus(null);
         this._tonePopover.hide();
         this._resetSearchAndGifs();
+        this._pauseAllGifs();
     }
 
     _cleanup() {
         this._settings.disconnectObject(this);
         this._cancelGifFetch();
         this._cancelPreviews();
+        this._pauseAllGifs();
         if (this._copyCancel) {
             this._copyCancel.cancel();
             this._copyCancel = null;
@@ -427,6 +560,14 @@ class EmojiPage extends Page {
         this._clearingSearch = false;
         this._gifItems = [];
         this._gifQuery = '';
+        this._gifOffset = 0;
+        this._gifTotal = 0;
+        this._gifLoadingMore = false;
+        this._gifGeneration++;
+        this._gifPlayers = [];
+        this._gifColumns = [];
+        this._gifColumnHeights = [];
+        this._gifMoreLabel = null;
         this._emojiDirty = true;
     }
 
@@ -622,6 +763,15 @@ class EmojiPage extends Page {
         });
         this._gifScroll.set_child(this._gifGrid);
         pane.add_child(this._gifScroll);
+        const adj = this._gifScroll.vadjustment;
+        if (adj) {
+            adj.connect('notify::value', () => this._onGifScroll());
+            adj.connect('notify::upper', () => this._onGifScroll());
+            adj.connect('notify::page-size', () => this._onGifScroll());
+        }
+        this._gifScroll.connect('notify::allocation', () => this._queueGifPlaybackCheck());
+        this._gifScroll.connect('notify::mapped', () => this._queueGifPlaybackCheck());
+        this.connect('notify::mapped', () => this._queueGifPlaybackCheck());
 
         return pane;
     }
@@ -641,6 +791,10 @@ class EmojiPage extends Page {
         if (this._gifFetchCancel) {
             this._gifFetchCancel.cancel();
             this._gifFetchCancel = null;
+        }
+        if (this._gifMoreCancel) {
+            this._gifMoreCancel.cancel();
+            this._gifMoreCancel = null;
         }
     }
 
@@ -673,7 +827,7 @@ class EmojiPage extends Page {
         }
     }
 
-    async _searchGifs(query) {
+    async _searchGifs(query, {append = false} = {}) {
         const trimmed = String(query ?? '').trim();
         if (!trimmed) {
             this._refreshGifView();
@@ -684,43 +838,131 @@ class EmojiPage extends Page {
             this._setGifStatus('Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs');
             return;
         }
-        const url = buildGiphyUrl(apiKey, trimmed);
+        if (append && (this._gifLoadingMore || this._gifOffset >= this._gifTotal))
+            return;
+        const offset = append ? this._gifOffset : 0;
+        const url = buildGiphyUrl(apiKey, trimmed, {limit: 24, offset});
         if (!url)
             return;
 
-        this._cancelGifFetch();
-        this._cancelPreviews();
+        if (!append) {
+            this._cancelGifFetch();
+            this._cancelPreviews();
+            this._gifGeneration++;
+            this._gifOffset = 0;
+            this._gifTotal = 0;
+            this._setGifStatus('Searching Giphy…');
+        } else {
+            this._gifLoadingMore = true;
+            this._setGifMoreVisible(true);
+        }
+        const generation = this._gifGeneration;
         const cancellable = new Gio.Cancellable();
-        this._gifFetchCancel = cancellable;
-        this._setGifStatus('Searching Giphy…');
+        if (append) {
+            if (this._gifMoreCancel)
+                this._gifMoreCancel.cancel();
+            this._gifMoreCancel = cancellable;
+        } else {
+            this._gifFetchCancel = cancellable;
+        }
 
         try {
             const bytes = await this._httpGetBytes(url, cancellable);
-            if (cancellable.is_cancelled() || this._destroyed || this._mode !== 'gifs')
+            if (cancellable.is_cancelled() || this._destroyed || this._mode !== 'gifs' || generation !== this._gifGeneration)
                 return;
             const json = JSON.parse(new TextDecoder().decode(bytes.get_data()));
             const items = parseGiphyResponse(json);
+            const page = parseGiphyPagination(json);
+            const nextOffset = page.offset + (page.count || items.length);
             this._gifQuery = trimmed;
-            this._gifItems = items;
-            if (!items.length) {
-                this._setGifStatus(`No GIFs found for "${trimmed}"`);
+            this._gifOffset = nextOffset;
+            this._gifTotal = page.totalCount || nextOffset;
+            if (!append) {
+                this._gifItems = items;
+                if (!items.length) {
+                    this._setGifStatus('No GIFs found for "' + trimmed + '"');
+                    return;
+                }
+                this._setGifStatus(null);
+                this._renderGifs(items, {footer: 'Powered by GIPHY'});
+            } else {
+                const seen = new Set(this._gifItems.map(item => item.id));
+                const fresh = items.filter(item => !seen.has(item.id));
+                this._gifItems = this._gifItems.concat(fresh);
+                this._appendGifs(fresh);
+            }
+        } catch (err) {
+            if (this._destroyed || generation !== this._gifGeneration)
+                return;
+            if (append)
+                return;
+            if (cancellable.is_cancelled()) {
+                if (this._gifStatus?.text === 'Searching Giphy…')
+                    this._setGifStatus('Could not load GIFs (search was cancelled)');
                 return;
             }
-            this._setGifStatus(null);
-            this._renderGifs(items, {footer: 'Powered by GIPHY'});
-        } catch (err) {
-            if (cancellable.is_cancelled() || this._destroyed)
-                return;
             const msg = err?.message ?? 'Could not reach Giphy';
+            console.warn('Isle: Giphy search failed: ' + msg);
             this._setGifStatus(msg.includes('401') || msg.includes('403')
                 ? 'Invalid Giphy API key — check Isle Settings → Pages → Emoji & GIFs'
-                : `Could not load GIFs (${msg})`);
+                : 'Could not load GIFs (' + msg + ')');
+        } finally {
+            if (!append && this._gifFetchCancel === cancellable)
+                this._gifFetchCancel = null;
+            if (append && this._gifMoreCancel === cancellable)
+                this._gifMoreCancel = null;
+            if (append && generation === this._gifGeneration) {
+                this._gifLoadingMore = false;
+                this._setGifMoreVisible(false);
+            }
+            if (!append && !this._destroyed && generation === this._gifGeneration &&
+                this._mode === 'gifs' && this._gifStatus?.visible &&
+                this._gifStatus.text === 'Searching Giphy…') {
+                this._setGifStatus('Could not load GIFs');
+            }
         }
+    }
+
+    _setGifMoreVisible(visible) {
+        if (this._gifMoreLabel)
+            this._gifMoreLabel.visible = Boolean(visible);
+    }
+
+    _onGifScroll() {
+        this._syncGifPlayback();
+        const adj = this._gifScroll?.vadjustment;
+        if (!adj || this._mode !== 'gifs' || !this.active)
+            return;
+        const query = this._search.text.trim();
+        if (!query || query !== this._gifQuery)
+            return;
+        if (shouldLoadMoreGifs({
+            value: adj.value,
+            upper: adj.upper,
+            pageSize: adj.page_size,
+            offset: this._gifOffset,
+            totalCount: this._gifTotal,
+            loadingMore: this._gifLoadingMore,
+        }))
+            this._searchGifs(query, {append: true});
+    }
+
+    _cardHeight(item) {
+        const colWidth = this._large ? 162 : 178;
+        const w = Math.max(1, Number(item?.width) || 200);
+        const h = Math.max(1, Number(item?.height) || 150);
+        const natural = Math.round(colWidth * (h / w));
+        return Math.max(74, Math.min(190, natural));
     }
 
     _renderGifs(items, {sectionTitle = null, centeredTitle = false, footer = null} = {}) {
         this._cancelPreviews();
+        this._pauseAllGifs();
+        this._gifPlayers = [];
         this._gifGrid.destroy_all_children();
+        this._gifColumns = [];
+        this._gifColumnHeights = [];
+        this._gifMoreLabel = null;
         if (sectionTitle) {
             this._gifGrid.add_child(label(sectionTitle,
                 centeredTitle ? 'isle-emoji-section isle-gif-favorites-title' : 'isle-emoji-section',
@@ -731,25 +973,52 @@ class EmojiPage extends Page {
         const approxColWidth = this._large ? 162 : 178;
         const columns = layoutMasonry(items, cols, approxColWidth, {gap: 8, minHeight: 74, maxHeight: 190});
         const masonry = new St.BoxLayout({style_class: 'isle-gif-masonry', x_expand: true});
-        for (const colItems of columns) {
+        columns.forEach((colItems) => {
             const col = new St.BoxLayout({
                 style_class: 'isle-gif-col',
                 ...VERTICAL,
                 x_expand: true,
                 y_align: Clutter.ActorAlign.START,
             });
-            for (const entry of colItems)
+            let height = 0;
+            for (const entry of colItems) {
                 col.add_child(this._buildGifCard(entry.item, entry.height));
+                height += entry.height + 8;
+            }
+            this._gifColumns.push(col);
+            this._gifColumnHeights.push(height);
             masonry.add_child(col);
-        }
+        });
         this._gifGrid.add_child(masonry);
 
+        this._gifMoreLabel = label('Loading more...', 'isle-gif-credit', {
+            x_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
+            visible: false,
+        });
+        this._gifGrid.add_child(this._gifMoreLabel);
         if (footer)
             this._gifGrid.add_child(label(footer, 'isle-gif-credit'));
         if (this._gifScroll.vadjustment)
             this._gifScroll.vadjustment.value = 0;
+        this._syncGifPlayback();
     }
 
+    _appendGifs(items) {
+        if (!items.length || !this._gifColumns.length)
+            return;
+        for (const item of items) {
+            let shortest = 0;
+            for (let i = 1; i < this._gifColumnHeights.length; i++) {
+                if (this._gifColumnHeights[i] < this._gifColumnHeights[shortest])
+                    shortest = i;
+            }
+            const height = this._cardHeight(item);
+            this._gifColumns[shortest].add_child(this._buildGifCard(item, height));
+            this._gifColumnHeights[shortest] += height + 8;
+        }
+        this._syncGifPlayback();
+    }
     _buildGifCard(item, cardHeight) {
         const card = new St.Widget({
             style_class: 'isle-gif-card',
@@ -872,7 +1141,7 @@ class EmojiPage extends Page {
     }
 
     async _loadPreviewInto(frame, item) {
-        const cachePath = GLib.build_filenamev([this._cacheDir, `${safeCacheName(item.id)}.png`]);
+        const cachePath = GLib.build_filenamev([this._cacheDir, safeCacheName(item.id) + '.anim.gif']);
         const cached = Gio.File.new_for_path(cachePath);
         if (cached.query_exists(null)) {
             this._attachPicture(frame, cachePath);
@@ -881,17 +1150,12 @@ class EmojiPage extends Page {
         const cancellable = new Gio.Cancellable();
         this._previewCancels.add(cancellable);
         try {
-            const bytes = await this._httpGetBytes(item.previewUrl, cancellable);
+            const bytes = await this._httpGetBytes(animatedPreviewUrl(item), cancellable);
             if (cancellable.is_cancelled() || this._destroyed || !frame.get_parent())
                 return;
             GLib.mkdir_with_parents(this._cacheDir, 0o755);
-            const loader = new GdkPixbuf.PixbufLoader();
-            loader.write_bytes(bytes);
-            loader.close();
-            const pixbuf = loader.get_pixbuf();
-            if (!pixbuf)
-                return;
-            pixbuf.savev(cachePath, 'png', [], []);
+            const file = Gio.File.new_for_path(cachePath);
+            file.replace_contents(bytes.get_data(), null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null);
             this._pruneCache();
             if (!cancellable.is_cancelled() && !this._destroyed && frame.get_parent())
                 this._attachPicture(frame, cachePath);
@@ -902,16 +1166,77 @@ class EmojiPage extends Page {
         }
     }
 
-    _attachPicture(frame, pngPath) {
-        const picture = new Picture(frame);
-        if (picture.load(pngPath)) {
-            picture.size = 'cover';
+    _attachPicture(frame, gifPath) {
+        const picture = new AnimatedGif(frame);
+        if (picture.load(gifPath)) {
             frame.add_child(picture);
+            frame._gifPlayer = picture;
+            const card = frame.get_parent();
+            this._gifPlayers.push({frame, picture, card});
+            card?.connect('notify::allocation', () => this._queueGifPlaybackCheck());
+            this._syncGifPlayback();
+            this._queueGifPlaybackCheck();
         } else {
             picture.destroy();
         }
     }
 
+    _pauseAllGifs() {
+        for (const entry of this._gifPlayers ?? [])
+            entry.picture?.pause();
+    }
+
+    _syncGifPlayback() {
+        const players = this._gifPlayers ?? [];
+        const canPlay = this.active && this._mode === 'gifs' && !this._destroyed && this._gifScroll?.visible;
+        if (!canPlay) {
+            this._pauseAllGifs();
+            return;
+        }
+        const scroll = this._gifScroll;
+        const [, sy] = scroll.get_transformed_position();
+        const [, sh] = scroll.get_transformed_size();
+        const pageSize = scroll.vadjustment?.page_size ?? 0;
+        const unsettled = pageSize <= 0 || sh <= 0 || !scroll.get_stage();
+        const top = sy - 80;
+        const bottom = sy + sh + 80;
+        let retry = unsettled;
+        for (const entry of players) {
+            const card = entry.card;
+            if (!card)
+                continue;
+            const [, ch] = card.get_transformed_size();
+            // Before layout, cards are often not staged or have no size. Don't pause them then.
+            if (unsettled || !card.get_stage() || ch <= 0) {
+                entry.picture.play();
+                retry = true;
+                continue;
+            }
+            const [, cy] = card.get_transformed_position();
+            const visible = cy + ch >= top && cy <= bottom;
+            if (visible)
+                entry.picture.play();
+            else
+                entry.picture.pause();
+        }
+        if (retry && (this._gifPlaybackRetries ?? 0) < 8) {
+            this._gifPlaybackRetries = (this._gifPlaybackRetries ?? 0) + 1;
+            this._queueGifPlaybackCheck();
+        } else if (!retry) {
+            this._gifPlaybackRetries = 0;
+        }
+    }
+
+    _queueGifPlaybackCheck() {
+        if (this._gifPlaybackIdle || this._destroyed)
+            return;
+        this._gifPlaybackIdle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            this._gifPlaybackIdle = 0;
+            if (!this._destroyed)
+                this._syncGifPlayback();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
     async _copyGifBytes(item) {
         if (this._copyCancel)
             this._copyCancel.cancel();

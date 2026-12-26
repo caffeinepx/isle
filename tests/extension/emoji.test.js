@@ -22,6 +22,10 @@ import {
     layoutMasonry,
     parseFavoriteGifs,
     parseGiphyResponse,
+    gifFrameDelayMs,
+    parseGiphyPagination,
+    shouldLoadMoreGifs,
+    animatedPreviewUrl,
     serializeFavoriteGifs,
     toggleFavoriteGif,
 } from '../../gnome-extension/src/giphyRules.js';
@@ -173,4 +177,36 @@ test('layoutMasonry places GIFs into shortest column with clamped natural aspect
     assert.deepEqual(cols[0].map(e => [e.item.id, e.height]), [['tall', 190]]);
     assert.deepEqual(cols[1].map(e => [e.item.id, e.height]), [['wide', 74], ['next', 120]]);
     assert.deepEqual(cols[2].map(e => [e.item.id, e.height]), [['sq', 160]]);
+});
+
+test("gif frame delay clamps tiny delays and defaults negative delays", () => {
+    assert.equal(gifFrameDelayMs(0), 40);
+    assert.equal(gifFrameDelayMs(10), 40);
+    assert.equal(gifFrameDelayMs(120), 120);
+    assert.equal(gifFrameDelayMs(-1), 80);
+});
+
+test("giphy preview prefers an animated rendition and pagination is read", () => {
+    const items = parseGiphyResponse({
+        data: [{
+            id: "abc123",
+            title: "Cat",
+            images: {
+                fixed_width_small_still: {url: "https://media.giphy.com/abc123/100w_s.gif", width: "100", height: "80"},
+                fixed_width_small: {url: "https://media.giphy.com/abc123/100w.gif", width: "100", height: "80"},
+                fixed_width: {url: "https://media.giphy.com/abc123/200w.gif"},
+                original: {url: "https://media.giphy.com/abc123/giphy.gif"},
+            },
+        }],
+    });
+    assert.equal(items[0].previewUrl, "https://media.giphy.com/abc123/100w.gif");
+    assert.equal(animatedPreviewUrl({previewUrl: "https://media.giphy.com/abc123/100w_s.gif", gifUrl: "https://media.giphy.com/abc123/200w.gif"}), "https://media.giphy.com/abc123/200w.gif");
+    assert.deepEqual(parseGiphyPagination({pagination: {total_count: 80, count: 24, offset: 24}}), {totalCount: 80, count: 24, offset: 24});
+});
+
+test("more GIFs load near the bottom until the offset reaches the total", () => {
+    assert.equal(shouldLoadMoreGifs({value: 500, upper: 700, pageSize: 180, offset: 24, totalCount: 90}), true);
+    assert.equal(shouldLoadMoreGifs({value: 0, upper: 700, pageSize: 180, offset: 24, totalCount: 90}), false);
+    assert.equal(shouldLoadMoreGifs({value: 500, upper: 700, pageSize: 180, offset: 90, totalCount: 90}), false);
+    assert.equal(shouldLoadMoreGifs({value: 500, upper: 700, pageSize: 180, offset: 24, totalCount: 90, loadingMore: true}), false);
 });

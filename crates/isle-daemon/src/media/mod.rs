@@ -113,6 +113,8 @@ pub enum Wish {
     Watching(bool, Option<OwnedUniqueName>),
     /// Put the shown player away until it plays again (the Music page's ×).
     Dismiss,
+    /// Keep GSConnect phone MPRIS players out of system media (shown on the Phone page instead).
+    SeparatePhoneMedia(bool),
 }
 
 /// The Media1 D-Bus object: the watcher fills it, the extension reads and controls through it.
@@ -223,6 +225,10 @@ impl MediaService {
     /// Whether a song LRCLIB has no lyrics for is looked up on NetEase Cloud Music too; off until said.
     fn set_lyrics_netease(&self, enabled: bool) -> fdo::Result<()> {
         self.wish(Wish::LyricsNetease(enabled))
+    }
+
+    fn set_separate_phone_media(&self, enabled: bool) -> fdo::Result<()> {
+        self.wish(Wish::SeparatePhoneMedia(enabled))
     }
 
     /// While on, the active player is read at once and every second it plays: players signal seeks and
