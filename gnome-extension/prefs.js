@@ -353,11 +353,29 @@ export default class IslePreferences extends ExtensionPreferences {
             title: 'Emoji &amp; GIFs',
             description: 'Expand the island height for browsing emojis and GIFs, and add your own Giphy API key from developers.giphy.com.',
         });
-        emoji.add(emojiHeightRow(settings));
+        emoji.add(steppedHeightRow(settings, 'emoji-extra-height'));
         const giphyKey = new Adw.PasswordEntryRow({title: 'Giphy API key'});
         settings.bind('giphy-api-key', giphyKey, 'text', Gio.SettingsBindFlags.DEFAULT);
         emoji.add(giphyKey);
         page.add(emoji);
+        const phoneGroup = new Adw.PreferencesGroup({
+            title: 'Phone (GSConnect)',
+            description: 'Connect your phone via GSConnect for status, quick actions, media, clipboard, file sharing and notifications.',
+        });
+        phoneGroup.add(switchRow(settings, 'gsconnect-route-notifications', 'Route phone notifications',
+            'Keep GSConnect phone notifications in the Phone page instead of Notifications and peeks'));
+        phoneGroup.add(switchRow(settings, 'gsconnect-separate-media', 'Separate phone media',
+            'Keep phone playback on the Phone page instead of the system Media page'));
+        phoneGroup.add(switchRow(settings, 'gsconnect-show-media', 'Phone Media card',
+            'Appears automatically when media is playing on your phone'));
+        phoneGroup.add(switchRow(settings, 'gsconnect-show-clipboard', 'Clipboard card',
+            'Push and pull clipboard text with your phone'));
+        phoneGroup.add(switchRow(settings, 'gsconnect-show-share', 'Quick Share card',
+            'One-click file picker to send a file to your phone'));
+        phoneGroup.add(switchRow(settings, 'gsconnect-show-notifications', 'Phone Notifications panel',
+            'Live phone notifications with dismiss and inline reply'));
+        phoneGroup.add(steppedHeightRow(settings, 'gsconnect-extra-height'));
+        page.add(phoneGroup);
         return page;
     }
 
@@ -1058,8 +1076,7 @@ function motionRow(settings) {
 }
 
 /** Snappy stepped slider for how much taller the island expands on the Emoji & GIFs page (steps of 40 px). */
-function emojiHeightRow(settings) {
-    const key = 'emoji-extra-height';
+function steppedHeightRow(settings, key) {
     const [, range] = settings.settings_schema.get_key(key).get_range().recursiveUnpack();
     const usual = settings.get_default_value(key).unpack();
     const stepSize = 40;
@@ -1213,6 +1230,7 @@ const PAGES = [
     ['calendar', 'Calendar', 'x-office-calendar-symbolic', 'The month, its events and world clocks'],
     ['weather', 'Weather', 'weather-clear-symbolic', 'One place at a time, from the cities saved in GNOME Weather'],
     ['emoji', 'Emoji', 'face-smile-symbolic', 'Browse and search emojis, and search or copy GIFs from Giphy'],
+    ['gsconnect', 'Phone', 'phone-symbolic', 'GSConnect phone status, quick actions, media, clipboard, sharing and notifications'],
 ];
 
 /** The pages a shortcut of their own may open from anywhere, as the controller's SHORTCUT_PAGES, with their names. */

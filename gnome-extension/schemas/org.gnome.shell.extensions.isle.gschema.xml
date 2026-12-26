@@ -548,6 +548,47 @@
       <summary>Extra height for the Emoji &amp; GIFs page</summary>
       <description>Additional height in pixels added to the island while viewing the Emoji &amp; GIFs page.</description>
     </key>
+    <key name="shortcut-gsconnect" type="as">
+      <default>[]</default>
+      <summary>Shortcut to the Phone page</summary>
+      <description>Opens the island on the Phone (GSConnect) page from anywhere, holding the keyboard; pressed again, it closes. None at first.</description>
+    </key>
+    <key name="gsconnect-route-notifications" type="b">
+      <default>true</default>
+      <summary>Route phone notifications to the Phone page</summary>
+      <description>Keep GSConnect phone notifications in the Phone page instead of Isle's main Notifications tab and island peeks.</description>
+    </key>
+    <key name="gsconnect-separate-media" type="b">
+      <default>true</default>
+      <summary>Keep phone media out of system Media</summary>
+      <description>Filter GSConnect phone MPRIS players out of the system Media page and closed-island music pill so phone playback lives on the Phone page.</description>
+    </key>
+    <key name="gsconnect-show-media" type="b">
+      <default>true</default>
+      <summary>Show Phone Media card</summary>
+      <description>Show active phone playback controls on the Phone page whenever media is playing on the phone.</description>
+    </key>
+    <key name="gsconnect-show-clipboard" type="b">
+      <default>true</default>
+      <summary>Show Clipboard card</summary>
+      <description>Show the Clipboard Push/Pull card on the Phone page.</description>
+    </key>
+    <key name="gsconnect-show-share" type="b">
+      <default>true</default>
+      <summary>Show Quick Share card</summary>
+      <description>Show the Quick Share file sender card on the Phone page.</description>
+    </key>
+    <key name="gsconnect-show-notifications" type="b">
+      <default>true</default>
+      <summary>Show Phone Notifications panel</summary>
+      <description>Show the Phone Notifications column on the Phone page.</description>
+    </key>
+    <key name="gsconnect-extra-height" type="i">
+      <range min="0" max="280"/>
+      <default>160</default>
+      <summary>Extra height for the Phone page</summary>
+      <description>Additional height in pixels added to the island while viewing the Phone (GSConnect) page.</description>
+    </key>
     <key name="shortcut-apps" type="as">
       <default>[]</default>
       <summary>Shortcut to the Apps page</summary>

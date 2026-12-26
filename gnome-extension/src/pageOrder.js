@@ -7,7 +7,7 @@
 /** The pages that can be moved, in Isle's own order (Home first, then the order they had before it was a setting):
  * the order with none set. Weather follows Calendar. */
 export const DEFAULT_ORDER = ['home', 'music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather',
-    'emoji', 'apps', 'devices', 'usage', 'system'];
+    'emoji', 'gsconnect', 'apps', 'devices', 'usage', 'system'];
 
 /** The AI plans on the Usage page, in Isle's own order (Settings → AI Usage → Order may give another). */
 export const PROVIDER_ORDER = ['claude', 'codex', 'grok', 'agy', 'opencode', 'qwen'];

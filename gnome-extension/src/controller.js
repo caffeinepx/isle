@@ -54,7 +54,9 @@ import {TasksPage} from './pages/tasks.js';
 import {TimerPage} from './pages/timer.js';
 import {UsagePage} from './pages/usage.js';
 import {SystemPage} from './pages/system.js';
+import {GSConnectClient} from './gsconnect.js';
 import {EmojiPage} from './pages/emoji.js';
+import {GSConnectPage} from './pages/gsconnect.js';
 import {WeatherPage} from './pages/weather.js';
 import {ReminderWatcher} from './reminders.js';
 import * as Theme from './theme.js';
@@ -168,7 +170,7 @@ const PILL_HEADER_TOP = 8;
 
 /** The pages a shortcut of their own may open from anywhere (Settings → Shortcuts; `shortcut-<page>`, none set at
  * first: the usual ones are GNOME's). As prefs.js lists them. */
-const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'emoji', 'apps',
+const SHORTCUT_PAGES = ['music', 'notifications', 'focus', 'reminders', 'shelf', 'calendar', 'weather', 'emoji', 'gsconnect', 'apps',
     'devices', 'usage', 'system'];
 
 /** A question back is shown this long before the island listens for the reply. */
@@ -333,6 +335,7 @@ export class Controller {
             this._settings.set_boolean('system-alerts', true);
         }
         this._notifications = new NotificationCenter(this._settings);
+        this._gsconnect = new GSConnectClient();
         this._notifications.remindsOf = id => this._expanded?.pageNamed('calendar')?.remindsOf(id) ?? false;
         this._privacy = new PrivacyMonitor(this._daemon);
         this._call = new CallMonitor(this._privacy, this._settings);
@@ -505,6 +508,7 @@ export class Controller {
             () => new CalendarPage(this._daemon, this._settings, size),
             () => new WeatherPage(this._daemon, this._settings, size),
             () => new EmojiPage(this._daemon, this._settings, size),
+            () => new GSConnectPage(this._daemon, this._notifications, this._gsconnect, this._settings, size),
             () => new AppsPage(this._daemon, this._appUsage, size),
             () => new DevicesPage(this._daemon, this._settings, size),
             () => new UsagePage(this._daemon, this._settings, size),
@@ -1672,6 +1676,7 @@ export class Controller {
     _syncLyrics() {
         // Before the lyrics are turned on: the first lookup then knows where it may ask. An isled from before
         // NetEase (Isle updated, isled not yet restarted) refuses it, and looks on LRCLIB alone.
+        this._daemon.attemptQuietly('media', 'SetSeparatePhoneMedia', this._settings.get_boolean('gsconnect-separate-media'));
         this._daemon.attemptQuietly('media', 'SetLyricsNetease', this._settings.get_boolean('lyrics-netease'));
         this._daemon.call('media', 'SetLyrics', this._settings.get_boolean('lyrics-online') &&
             !this._settings.get_strv('hidden-pages').includes('music'));
@@ -4090,6 +4095,7 @@ export class Controller {
         this._call.destroy();
         this._privacy.destroy();
         this._audio.destroy();
+        this._gsconnect.destroy();
         this._notifications.destroy();
         this._topBar.destroy();
         this._otherBars.destroy();

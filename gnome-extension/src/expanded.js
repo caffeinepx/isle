@@ -48,6 +48,7 @@ export const TABS = {
     calendar: {icon: 'isle-calendar', label: 'Calendar'},
     weather: {icon: 'isle-sun', label: 'Weather'},
     emoji: {icon: 'isle-emoji', label: 'Emoji'},
+    gsconnect: {icon: 'isle-smartphone', label: 'Phone'},
     apps: {icon: 'isle-apps', label: 'Apps'},
     devices: {icon: 'isle-headphones', label: 'Devices'},
     usage: {icon: 'isle-gauge', label: 'Usage'},
