@@ -185,6 +185,8 @@ class EmojiPage extends Page {
 
         this._session = new Soup.Session({timeout: 15});
         this._gifFetchCancel = null;
+        this._gifMoreCancel = null;
+        this._gifPlaybackIdle = 0;
         this._previewCancels = new Set();
         this._copyCancel = null;
         this._gifItems = [];
@@ -767,6 +769,9 @@ class EmojiPage extends Page {
             adj.connect('notify::upper', () => this._onGifScroll());
             adj.connect('notify::page-size', () => this._onGifScroll());
         }
+        this._gifScroll.connect('notify::allocation', () => this._queueGifPlaybackCheck());
+        this._gifScroll.connect('notify::mapped', () => this._queueGifPlaybackCheck());
+        this.connect('notify::mapped', () => this._queueGifPlaybackCheck());
 
         return pane;
     }
@@ -786,6 +791,10 @@ class EmojiPage extends Page {
         if (this._gifFetchCancel) {
             this._gifFetchCancel.cancel();
             this._gifFetchCancel = null;
+        }
+        if (this._gifMoreCancel) {
+            this._gifMoreCancel.cancel();
+            this._gifMoreCancel = null;
         }
     }
 
@@ -849,7 +858,13 @@ class EmojiPage extends Page {
         }
         const generation = this._gifGeneration;
         const cancellable = new Gio.Cancellable();
-        this._gifFetchCancel = cancellable;
+        if (append) {
+            if (this._gifMoreCancel)
+                this._gifMoreCancel.cancel();
+            this._gifMoreCancel = cancellable;
+        } else {
+            this._gifFetchCancel = cancellable;
+        }
 
         try {
             const bytes = await this._httpGetBytes(url, cancellable);
@@ -877,20 +892,33 @@ class EmojiPage extends Page {
                 this._appendGifs(fresh);
             }
         } catch (err) {
-            if (cancellable.is_cancelled() || this._destroyed || generation !== this._gifGeneration)
+            if (this._destroyed || generation !== this._gifGeneration)
                 return;
             if (append)
                 return;
+            if (cancellable.is_cancelled()) {
+                if (this._gifStatus?.text === 'Searching Giphy…')
+                    this._setGifStatus('Could not load GIFs (search was cancelled)');
+                return;
+            }
             const msg = err?.message ?? 'Could not reach Giphy';
+            console.warn('Isle: Giphy search failed: ' + msg);
             this._setGifStatus(msg.includes('401') || msg.includes('403')
                 ? 'Invalid Giphy API key — check Isle Settings → Pages → Emoji & GIFs'
                 : 'Could not load GIFs (' + msg + ')');
         } finally {
-            if (this._gifFetchCancel === cancellable)
+            if (!append && this._gifFetchCancel === cancellable)
                 this._gifFetchCancel = null;
+            if (append && this._gifMoreCancel === cancellable)
+                this._gifMoreCancel = null;
             if (append && generation === this._gifGeneration) {
                 this._gifLoadingMore = false;
                 this._setGifMoreVisible(false);
+            }
+            if (!append && !this._destroyed && generation === this._gifGeneration &&
+                this._mode === 'gifs' && this._gifStatus?.visible &&
+                this._gifStatus.text === 'Searching Giphy…') {
+                this._setGifStatus('Could not load GIFs');
             }
         }
     }
@@ -1143,8 +1171,11 @@ class EmojiPage extends Page {
         if (picture.load(gifPath)) {
             frame.add_child(picture);
             frame._gifPlayer = picture;
-            this._gifPlayers.push({frame, picture, card: frame.get_parent()});
+            const card = frame.get_parent();
+            this._gifPlayers.push({frame, picture, card});
+            card?.connect('notify::allocation', () => this._queueGifPlaybackCheck());
             this._syncGifPlayback();
+            this._queueGifPlaybackCheck();
         } else {
             picture.destroy();
         }
@@ -1165,22 +1196,46 @@ class EmojiPage extends Page {
         const scroll = this._gifScroll;
         const [, sy] = scroll.get_transformed_position();
         const [, sh] = scroll.get_transformed_size();
+        const pageSize = scroll.vadjustment?.page_size ?? 0;
+        const unsettled = pageSize <= 0 || sh <= 0 || !scroll.get_stage();
         const top = sy - 80;
         const bottom = sy + sh + 80;
+        let retry = unsettled;
         for (const entry of players) {
             const card = entry.card;
-            if (!card || !card.get_stage()) {
-                entry.picture.pause();
+            if (!card)
+                continue;
+            const [, ch] = card.get_transformed_size();
+            // Before layout, cards are often not staged or have no size. Don't pause them then.
+            if (unsettled || !card.get_stage() || ch <= 0) {
+                entry.picture.play();
+                retry = true;
                 continue;
             }
             const [, cy] = card.get_transformed_position();
-            const [, ch] = card.get_transformed_size();
             const visible = cy + ch >= top && cy <= bottom;
             if (visible)
                 entry.picture.play();
             else
                 entry.picture.pause();
         }
+        if (retry && (this._gifPlaybackRetries ?? 0) < 8) {
+            this._gifPlaybackRetries = (this._gifPlaybackRetries ?? 0) + 1;
+            this._queueGifPlaybackCheck();
+        } else if (!retry) {
+            this._gifPlaybackRetries = 0;
+        }
+    }
+
+    _queueGifPlaybackCheck() {
+        if (this._gifPlaybackIdle || this._destroyed)
+            return;
+        this._gifPlaybackIdle = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+            this._gifPlaybackIdle = 0;
+            if (!this._destroyed)
+                this._syncGifPlayback();
+            return GLib.SOURCE_REMOVE;
+        });
     }
     async _copyGifBytes(item) {
         if (this._copyCancel)
