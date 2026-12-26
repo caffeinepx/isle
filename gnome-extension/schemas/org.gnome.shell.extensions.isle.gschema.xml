@@ -530,7 +530,17 @@
     <key name="giphy-api-key" type="s">
       <default>''</default>
       <summary>Giphy API key</summary>
-      <description>API key from developers.giphy.com used to load trending and searched GIFs on the Emoji page.</description>
+      <description>API key from developers.giphy.com used to search GIFs on the Emoji page.</description>
+    </key>
+    <key name="emoji-skin-tone" type="s">
+      <default>''</default>
+      <summary>Emoji skin tone</summary>
+      <description>Preferred skin tone modifier for tone-capable emojis on the Emoji page ('', 'light', 'medium-light', 'medium', 'medium-dark', or 'dark').</description>
+    </key>
+    <key name="recent-emojis" type="as">
+      <default>[]</default>
+      <summary>Recent emojis</summary>
+      <description>Recently copied base emojis shown in the Recent section of the Emoji page.</description>
     </key>
     <key name="shortcut-apps" type="as">
       <default>[]</default>

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Pure Giphy API URL building and response parsing, kept apart from GNOME so tests run it anywhere (tests/).
+// Pure Giphy API URL building, response parsing, and GIF favorites persistence helpers.
+// Kept apart from GNOME so tests run it anywhere (tests/).
 
 export const GIPHY_BASE = 'https://api.giphy.com/v1/gifs';
-export const DEFAULT_LIMIT = 18;
+export const DEFAULT_LIMIT = 20;
 export const DEFAULT_RATING = 'pg-13';
 
 function encodeParams(entries) {
@@ -13,23 +14,21 @@ function encodeParams(entries) {
         .join('&');
 }
 
-/** Builds the Giphy trending or search URL, or null when no API key is configured. */
+/** Builds the Giphy search URL, or null when either the API key or search query is empty. */
 export function buildGiphyUrl(apiKey, query = '', {limit = DEFAULT_LIMIT, offset = 0, rating = DEFAULT_RATING} = {}) {
     const key = String(apiKey ?? '').trim();
-    if (!key)
-        return null;
     const trimmed = String(query ?? '').trim();
+    if (!key || !trimmed)
+        return null;
     const params = [
         ['api_key', key],
+        ['q', trimmed],
         ['limit', limit],
         ['offset', offset],
         ['rating', rating],
+        ['lang', 'en'],
     ];
-    if (trimmed) {
-        params.push(['q', trimmed], ['lang', 'en']);
-        return `${GIPHY_BASE}/search?${encodeParams(params)}`;
-    }
-    return `${GIPHY_BASE}/trending?${encodeParams(params)}`;
+    return `${GIPHY_BASE}/search?${encodeParams(params)}`;
 }
 
 /** Parses a Giphy JSON payload into clean card items: `{id, title, previewUrl, gifUrl, shareUrl, width, height}`. */
@@ -70,4 +69,47 @@ export function parseGiphyResponse(payload) {
         });
     }
     return items;
+}
+
+/** Whether `id` is in the saved `favorites` array. */
+export function isFavoriteGif(favorites, id) {
+    return Array.isArray(favorites) && favorites.some(item => item?.id === id);
+}
+
+/** Adds `item` to the front of `favorites` if absent, or removes it if already present. */
+export function toggleFavoriteGif(favorites, item, limit = 60) {
+    const list = Array.isArray(favorites) ? favorites : [];
+    if (!item?.id)
+        return [...list];
+    if (list.some(other => other?.id === item.id))
+        return list.filter(other => other?.id !== item.id);
+    const clean = {
+        id: String(item.id),
+        title: String(item.title || 'GIF'),
+        previewUrl: String(item.previewUrl || ''),
+        gifUrl: String(item.gifUrl || ''),
+        shareUrl: String(item.shareUrl || item.gifUrl || ''),
+        width: Number(item.width) || 200,
+        height: Number(item.height) || 150,
+    };
+    if (!clean.previewUrl || !clean.gifUrl)
+        return [...list];
+    return [clean, ...list].slice(0, limit);
+}
+
+/** Safely parses persisted favorite GIFs JSON text. */
+export function parseFavoriteGifs(text) {
+    try {
+        const parsed = JSON.parse(String(text ?? '[]'));
+        if (!Array.isArray(parsed))
+            return [];
+        return parsed.filter(item => item && typeof item.id === 'string' && item.previewUrl && item.gifUrl);
+    } catch {
+        return [];
+    }
+}
+
+/** Serializes favorite GIFs to JSON text. */
+export function serializeFavoriteGifs(favorites) {
+    return JSON.stringify(Array.isArray(favorites) ? favorites : [], null, 2);
 }

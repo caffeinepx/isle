@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Emojis & GIFs page: offline emoji browser/search and Giphy GIF search with Copy GIF and Copy Link.
+// Emojis & GIFs page: full offline Unicode emoji picker with persistent skin tones and recents,
+// plus Giphy GIF search with Favorites and hover-only Copy Link / Favorite actions.
 
 import Clutter from 'gi://Clutter';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -11,21 +12,29 @@ import GObject from 'gi://GObject';
 import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 
-import {Choices} from '../choices.js';
-import {VERTICAL, iconSize} from '../compat.js';
-import {EMOJI_CATEGORIES, filterEmojis, recordRecent} from '../emojiData.js';
-import {buildGiphyUrl, parseGiphyResponse} from '../giphyRules.js';
+import {VERTICAL, iconSize, onUiScale} from '../compat.js';
+import {
+    EMOJI_CATEGORIES,
+    SKIN_TONES,
+    applySkinTone,
+    filterEmojis,
+    recordRecent,
+    skinToneSample,
+} from '../emojiData.js';
+import {
+    buildGiphyUrl,
+    isFavoriteGif,
+    parseFavoriteGifs,
+    parseGiphyResponse,
+    serializeFavoriteGifs,
+    toggleFavoriteGif,
+} from '../giphyRules.js';
 import {Picture, icon, iconButton, label, pressable} from '../widgets.js';
 import {Page} from './page.js';
 
-const MODES = [
-    {id: 'emojis', label: 'Emojis'},
-    {id: 'gifs', label: 'GIFs'},
-];
-
 const GIF_SEARCH_DEBOUNCE_MS = 350;
 const TOAST_MS = 1600;
-const MAX_CACHE_FILES = 120;
+const MAX_CACHE_FILES = 140;
 const LARGE_THRESHOLD_HEIGHT = 180;
 
 /** Sanitizes a Giphy id into a safe cache filename. */
@@ -42,23 +51,34 @@ class EmojiPage extends Page {
             layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
             ...size,
         });
+        onUiScale(this, scale => (this.layout_manager.spacing = Math.round(7 * scale)));
         this.name = 'emoji';
         this._settings = settings;
         this._mode = 'emojis';
         this._category = 'smileys';
-        this._recent = [];
+        this._skinTone = settings.get_string('emoji-skin-tone') || '';
+        this._recent = settings.get_strv('recent-emojis') || [];
         this._large = false;
         this._clearingSearch = false;
+        this._emojiDirty = true;
 
         this._session = new Soup.Session({timeout: 15});
         this._gifFetchCancel = null;
         this._previewCancels = new Set();
         this._copyCancel = null;
-        this._lastGifKey = null;
         this._gifItems = [];
+        this._gifQuery = '';
+
         this._cacheDir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'isle', 'giphy']);
+        this._favDir = GLib.build_filenamev([GLib.get_user_data_dir(), 'isle']);
+        this._favPath = GLib.build_filenamev([this._favDir, 'favorite-gifs.json']);
+        this._favorites = this._loadFavorites();
 
         this.add_child(this._buildBar());
+        this.add_child(this._buildToneBar());
+        this.add_child(this._buildCategoryBar());
+        this._divider = new St.Widget({style_class: 'isle-emoji-divider', x_expand: true});
+        this.add_child(this._divider);
 
         this._body = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
@@ -70,23 +90,54 @@ class EmojiPage extends Page {
         this._gifPane.hide();
         this._body.add_child(this._emojiPane);
         this._body.add_child(this._gifPane);
+
+        // Floating toast inside body so showing feedback never shifts the top bar.
+        this._toast = label('', 'isle-emoji-toast', {
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.END,
+            x_expand: true,
+            y_expand: true,
+            reactive: false,
+        });
+        this._toast.opacity = 0;
+        this._toast.hide();
+        this._body.add_child(this._toast);
         this.add_child(this._body);
 
-        this._modeChoices.choose(this._modeButtons.get('emojis'));
         this._syncCategoryButtons();
-        this._renderEmojis();
+        this._syncToneButtons();
+        this._syncModeUi();
 
-        this._settings.connectObject('changed::giphy-api-key', () => {
-            this._lastGifKey = null;
-            if (this._mode === 'gifs' && this.active)
-                this._loadGifs({force: true});
-        }, this);
+        this._settings.connectObject(
+            'changed::giphy-api-key', () => {
+                if (this._mode === 'gifs' && this.active)
+                    this._refreshGifView();
+            },
+            'changed::emoji-skin-tone', () => {
+                const next = this._settings.get_string('emoji-skin-tone') || '';
+                if (next !== this._skinTone) {
+                    this._skinTone = next;
+                    this._toneSample.text = skinToneSample(next);
+                    this._syncToneButtons();
+                    this._emojiDirty = true;
+                    if (this._mode === 'emojis' && this.active)
+                        this._renderEmojis();
+                }
+            },
+            'changed::recent-emojis', () => {
+                this._recent = this._settings.get_strv('recent-emojis') || [];
+                this._emojiDirty = true;
+                if (this._mode === 'emojis' && this.active)
+                    this._renderEmojis();
+            },
+            this
+        );
 
         this.connect('destroy', () => this._cleanup());
     }
 
     get extraHeight() {
-        return this._large ? 60 : 90;
+        return this._large ? 64 : 96;
     }
 
     onPageHeight(height) {
@@ -94,21 +145,29 @@ class EmojiPage extends Page {
         if (isLarge !== this._large) {
             this._large = isLarge;
             this.emit('extra-height-changed');
-            this._renderEmojis();
-            if (this._gifItems.length)
-                this._renderGifs(this._gifItems);
+            this._emojiDirty = true;
+            if (this.active) {
+                if (this._mode === 'emojis')
+                    this._renderEmojis();
+                else
+                    this._refreshGifView();
+            }
         }
     }
 
     onActivate() {
-        if (this._mode === 'gifs')
-            this._loadGifs();
+        if (this._mode === 'emojis') {
+            if (this._emojiDirty)
+                this._renderEmojis();
+        } else {
+            this._refreshGifView();
+        }
     }
 
     onDeactivate() {
         this.emit('request-keyboard', false);
-        this._cancelGifFetch();
-        this._cancelPreviews();
+        this._toneBar.hide();
+        this._resetSearchAndGifs();
     }
 
     _cleanup() {
@@ -126,41 +185,26 @@ class EmojiPage extends Page {
     // --- Header bar ---
 
     _buildBar() {
-        const bar = new St.BoxLayout({style_class: 'isle-emoji-bar'});
-
-        const switcher = this._modeChoices = new Choices({
-            style_class: 'isle-segmented',
-            litClass: 'isle-segment-lit',
-            rowClass: 'isle-segments',
-        });
-        this._modeButtons = new Map();
-        for (const {id, label: text} of MODES) {
-            const button = pressable(new St.Button({
-                style_class: 'isle-segment',
-                label: text,
-                can_focus: true,
-            }));
-            button.connect('clicked', () => this._setMode(id));
-            this._modeButtons.set(id, button);
-            switcher.add(button);
-        }
-        bar.add_child(switcher);
+        const bar = new St.BoxLayout({style_class: 'isle-emoji-bar', x_expand: true});
 
         this._search = new St.Entry({
             style_class: 'isle-entry isle-emoji-search',
             hint_text: 'Search emojis…',
             can_focus: true,
             x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         this._search.set_primary_icon(new St.Icon({
             gicon: icon('isle-search'),
-            icon_size: iconSize(12),
-            style_class: 'isle-shelf-field-icon',
+            icon_size: iconSize(13),
+            style_class: 'isle-emoji-search-icon',
         }));
-
-        this._clearButton = iconButton('isle-close-symbolic', 'isle-button-round isle-button-small isle-emoji-clear',
-            () => this._clearSearch(), {size: 11, accessibleName: 'Clear search'});
-        this._clearButton.hide();
+        this._clearIcon = new St.Icon({
+            gicon: icon('isle-close-symbolic'),
+            icon_size: iconSize(12),
+            style_class: 'isle-emoji-clear-icon',
+        });
+        this._search.connect('secondary-icon-clicked', () => this._clearSearch());
 
         const clutterText = this._search.clutter_text;
         clutterText.connect('key-focus-in', () => this.emit('request-keyboard', true));
@@ -169,7 +213,7 @@ class EmojiPage extends Page {
         clutterText.connect('activate', () => {
             if (this._mode === 'gifs') {
                 this.cancel('gif-search');
-                this._loadGifs({force: true});
+                this._searchGifs(this._search.text.trim());
             }
         });
         this._search.connect('captured-event', (_entry, event) => {
@@ -184,62 +228,204 @@ class EmojiPage extends Page {
             }
             return Clutter.EVENT_PROPAGATE;
         });
-
         bar.add_child(this._search);
-        bar.add_child(this._clearButton);
 
-        this._toast = label('', 'isle-emoji-toast');
-        this._toast.opacity = 0;
-        this._toast.hide();
-        bar.add_child(this._toast);
+        // Skin tone selector button (👋 ▾), matching the reference layout.
+        const toneBox = new St.BoxLayout({style_class: 'isle-emoji-tone-box'});
+        this._toneSample = label(skinToneSample(this._skinTone), 'isle-emoji-tone-glyph');
+        const caret = new St.Icon({
+            gicon: icon('pan-down-symbolic'),
+            icon_size: iconSize(11),
+            style_class: 'isle-emoji-tone-caret',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        toneBox.add_child(this._toneSample);
+        toneBox.add_child(caret);
+        this._toneButton = pressable(new St.Button({
+            style_class: 'isle-emoji-tone-btn',
+            child: toneBox,
+            accessible_name: 'Select emoji skin tone',
+            can_focus: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._toneButton.connect('clicked', () => {
+            this._toneBar.visible = !this._toneBar.visible;
+        });
+        bar.add_child(this._toneButton);
+
+        // GIF mode toggle button, styled after Calendar's world clock toggle.
+        this._gifToggle = iconButton('isle-image', 'isle-button-flat isle-cal-world-toggle isle-emoji-gif-toggle',
+            () => this._setMode(this._mode === 'gifs' ? 'emojis' : 'gifs'),
+            {size: 14, accessibleName: 'Toggle GIF search'});
+        this._gifToggle.y_align = Clutter.ActorAlign.CENTER;
+        this._gifToggle.child.opacity = 150;
+        bar.add_child(this._gifToggle);
 
         return bar;
+    }
+
+    _buildToneBar() {
+        this._toneBar = new St.BoxLayout({
+            style_class: 'isle-emoji-tone-bar',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            visible: false,
+        });
+        this._toneButtons = new Map();
+        for (const tone of SKIN_TONES) {
+            const btn = pressable(new St.Button({
+                style_class: 'isle-emoji-tone-option',
+                child: label(tone.sample, 'isle-emoji-tone-glyph', {
+                    x_align: Clutter.ActorAlign.CENTER,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }),
+                accessible_name: `${tone.label} skin tone`,
+                can_focus: true,
+            }));
+            btn.connect('clicked', () => this._selectSkinTone(tone.id));
+            this._toneButtons.set(tone.id, btn);
+            this._toneBar.add_child(btn);
+        }
+        return this._toneBar;
+    }
+
+    _selectSkinTone(toneId) {
+        this._skinTone = toneId;
+        this._settings.set_string('emoji-skin-tone', toneId);
+        this._toneSample.text = skinToneSample(toneId);
+        this._syncToneButtons();
+        this._toneBar.hide();
+        this._renderEmojis();
+    }
+
+    _syncToneButtons() {
+        for (const [id, btn] of this._toneButtons) {
+            if (id === this._skinTone)
+                btn.add_style_class_name('isle-emoji-tone-option-active');
+            else
+                btn.remove_style_class_name('isle-emoji-tone-option-active');
+        }
+    }
+
+    _buildCategoryBar() {
+        this._catBar = new St.BoxLayout({style_class: 'isle-emoji-cats'});
+        this._catButtons = new Map();
+        for (const cat of EMOJI_CATEGORIES) {
+            const inner = new St.BoxLayout({style_class: 'isle-emoji-cat-inner'});
+            inner.add_child(new St.Icon({
+                gicon: icon(cat.icon),
+                icon_size: iconSize(13),
+                style_class: 'isle-emoji-cat-icon',
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+            inner.add_child(label(cat.label, 'isle-emoji-cat-label'));
+            const btn = pressable(new St.Button({
+                style_class: 'isle-emoji-cat',
+                child: inner,
+                accessible_name: cat.title,
+                can_focus: true,
+            }));
+            btn.connect('clicked', () => {
+                if (this._search.text) {
+                    this._clearingSearch = true;
+                    this._search.text = '';
+                    this._search.set_secondary_icon(null);
+                    this._clearingSearch = false;
+                }
+                this._category = cat.id;
+                this._syncCategoryButtons();
+                this._renderEmojis();
+            });
+            this._catButtons.set(cat.id, btn);
+            this._catBar.add_child(btn);
+        }
+        this._catScroll = new St.ScrollView({
+            style_class: 'isle-emoji-cat-scroll',
+            hscrollbar_policy: St.PolicyType.EXTERNAL,
+            vscrollbar_policy: St.PolicyType.NEVER,
+            x_expand: true,
+        });
+        this._catScroll.set_child(this._catBar);
+        return this._catScroll;
+    }
+
+    _syncModeUi() {
+        const isGifs = this._mode === 'gifs';
+        this._emojiPane.visible = !isGifs;
+        this._gifPane.visible = isGifs;
+        this._catScroll.visible = !isGifs;
+        this._divider.visible = !isGifs;
+        this._toneButton.visible = !isGifs;
+        if (isGifs)
+            this._toneBar.hide();
+        this._search.hint_text = isGifs ? 'Search GIFs…' : 'Search emojis…';
+        if (isGifs) {
+            this._gifToggle.add_style_pseudo_class('checked');
+            this._gifToggle.child.opacity = 255;
+        } else {
+            this._gifToggle.remove_style_pseudo_class('checked');
+            this._gifToggle.child.opacity = 150;
+        }
     }
 
     _setMode(mode) {
         if (mode === this._mode)
             return;
         this._mode = mode;
-        this._modeChoices.choose(this._modeButtons.get(mode));
-        this._emojiPane.visible = mode === 'emojis';
-        this._gifPane.visible = mode === 'gifs';
-        this._search.hint_text = mode === 'emojis' ? 'Search emojis…' : 'Search Giphy…';
+        this._resetSearchAndGifs();
+        this._syncModeUi();
+        if (mode === 'emojis')
+            this._renderEmojis();
+        else
+            this._refreshGifView();
+    }
+
+    _resetSearchAndGifs() {
+        this.cancel('gif-search');
+        this._cancelGifFetch();
+        this._cancelPreviews();
         this._clearingSearch = true;
         this._search.text = '';
+        this._search.set_secondary_icon(null);
         this._clearingSearch = false;
-        this._clearButton.hide();
-        this.cancel('gif-search');
-        if (mode === 'emojis') {
-            this._cancelGifFetch();
-            this._renderEmojis();
-        } else {
-            this._loadGifs();
-        }
+        this._gifItems = [];
+        this._gifQuery = '';
+        this._emojiDirty = true;
     }
 
     _clearSearch() {
         this._clearingSearch = true;
         this._search.text = '';
+        this._search.set_secondary_icon(null);
         this._clearingSearch = false;
-        this._clearButton.hide();
         if (this._mode === 'emojis') {
             this._renderEmojis();
         } else {
             this.cancel('gif-search');
-            this._loadGifs({force: true});
+            this._cancelGifFetch();
+            this._gifItems = [];
+            this._gifQuery = '';
+            this._refreshGifView();
         }
     }
 
     _onSearchChanged() {
         if (this._clearingSearch)
             return;
-        const hasText = Boolean(this._search.text.trim());
-        this._clearButton.visible = hasText;
+        const query = this._search.text.trim();
+        this._search.set_secondary_icon(query ? this._clearIcon : null);
         if (this._mode === 'emojis') {
-            this._catBar.visible = !hasText;
             this._renderEmojis();
         } else {
-            this.later('gif-search', GIF_SEARCH_DEBOUNCE_MS, () => this._loadGifs({force: true}));
+            this.cancel('gif-search');
+            if (!query) {
+                this._cancelGifFetch();
+                this._gifItems = [];
+                this._gifQuery = '';
+                this._refreshGifView();
+                return;
+            }
+            this.later('gif-search', GIF_SEARCH_DEBOUNCE_MS, () => this._searchGifs(query));
         }
     }
 
@@ -264,33 +450,6 @@ class EmojiPage extends Page {
     // --- Emojis tab ---
 
     _buildEmojiPane() {
-        const pane = new St.BoxLayout({
-            style_class: 'isle-emoji-pane',
-            ...VERTICAL,
-            x_expand: true,
-            y_expand: true,
-        });
-
-        this._catBar = new St.BoxLayout({style_class: 'isle-emoji-cats', x_expand: true});
-        this._catButtons = new Map();
-        for (const cat of EMOJI_CATEGORIES) {
-            const btn = pressable(new St.Button({
-                style_class: 'isle-emoji-cat',
-                label: cat.icon,
-                accessible_name: cat.label,
-                can_focus: true,
-                x_expand: true,
-            }));
-            btn.connect('clicked', () => {
-                this._category = cat.id;
-                this._syncCategoryButtons();
-                this._renderEmojis();
-            });
-            this._catButtons.set(cat.id, btn);
-            this._catBar.add_child(btn);
-        }
-        pane.add_child(this._catBar);
-
         this._emojiGrid = new St.BoxLayout({
             style_class: 'isle-emoji-grid',
             ...VERTICAL,
@@ -299,23 +458,15 @@ class EmojiPage extends Page {
         this._emojiScroll = new St.ScrollView({
             style_class: 'isle-emoji-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true,
+            vscrollbar_policy: St.PolicyType.EXTERNAL,
             x_expand: true,
             y_expand: true,
         });
         this._emojiScroll.set_child(this._emojiGrid);
-        pane.add_child(this._emojiScroll);
-
-        return pane;
+        return this._emojiScroll;
     }
 
     _syncCategoryButtons() {
-        const recentBtn = this._catButtons.get('recent');
-        if (recentBtn)
-            recentBtn.visible = this._recent.length > 0;
-        if (this._category === 'recent' && this._recent.length === 0)
-            this._category = 'smileys';
         for (const [id, btn] of this._catButtons) {
             if (id === this._category)
                 btn.add_style_class_name('isle-emoji-cat-active');
@@ -324,47 +475,83 @@ class EmojiPage extends Page {
         }
     }
 
-    _renderEmojis() {
-        this._emojiGrid.destroy_all_children();
-        const query = this._search.text.trim();
-        this._catBar.visible = !query;
-        const items = filterEmojis(query, this._category, this._recent);
-        if (!items.length) {
-            const msg = query ? `No emojis match "${query}"` : 'No recent emojis yet';
-            this._emojiGrid.add_child(label(msg, 'isle-emoji-empty'));
-            return;
-        }
-        const cols = this._large ? 13 : 11;
+    _appendEmojiSection(title, items, cols) {
+        this._emojiGrid.add_child(label(title, 'isle-emoji-section'));
         for (let i = 0; i < items.length; i += cols) {
             const row = new St.BoxLayout({style_class: 'isle-emoji-row', x_expand: true});
             const slice = items.slice(i, i + cols);
             for (const item of slice) {
+                const glyph = applySkinTone(item, this._skinTone);
                 const cell = pressable(new St.Button({
                     style_class: 'isle-emoji-cell',
-                    label: item.char,
+                    child: label(glyph, 'isle-emoji-glyph', {
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    }),
                     accessible_name: item.name,
                     can_focus: true,
                     x_expand: true,
                 }));
-                cell.connect('clicked', () => this._copyEmoji(item));
+                cell.connect('clicked', () => this._copyEmoji(item, glyph));
                 row.add_child(cell);
             }
-            // Pad last row so buttons keep uniform width.
             for (let pad = slice.length; pad < cols; pad++)
                 row.add_child(new St.Widget({style_class: 'isle-emoji-cell-spacer', x_expand: true}));
             this._emojiGrid.add_child(row);
         }
-        this._emojiScroll.vadjustment?.set_value(0);
     }
 
-    _copyEmoji(item) {
-        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, item.char);
-        this._recent = recordRecent(this._recent, item.char);
-        this._syncCategoryButtons();
-        this._showToast(`Copied ${item.char}`);
+    _renderEmojis() {
+        this._emojiDirty = false;
+        this._emojiGrid.destroy_all_children();
+        const query = this._search.text.trim();
+        const cols = this._large ? 14 : 12;
+
+        if (query) {
+            const items = filterEmojis(query, this._category, this._recent);
+            if (!items.length) {
+                this._emojiGrid.add_child(label(`No emojis match "${query}"`, 'isle-emoji-empty'));
+            } else {
+                this._appendEmojiSection('Search Results', items, cols);
+            }
+            if (this._emojiScroll.vadjustment)
+                this._emojiScroll.vadjustment.value = 0;
+            return;
+        }
+
+        if (this._category === 'recent') {
+            const recents = filterEmojis('', 'recent', this._recent);
+            if (!recents.length)
+                this._emojiGrid.add_child(label('No recent emojis yet — click any emoji to copy', 'isle-emoji-empty'));
+            else
+                this._appendEmojiSection('Recent', recents, cols);
+            if (this._emojiScroll.vadjustment)
+                this._emojiScroll.vadjustment.value = 0;
+            return;
+        }
+
+        // Show a compact 1-row Recent section above the active category, matching the reference design.
+        const recents = filterEmojis('', 'recent', this._recent).slice(0, cols);
+        if (recents.length)
+            this._appendEmojiSection('Recent', recents, cols);
+
+        const cat = EMOJI_CATEGORIES.find(c => c.id === this._category);
+        const items = filterEmojis('', this._category, this._recent);
+        this._appendEmojiSection(cat?.title ?? 'Emojis', items, cols);
+
+        if (this._emojiScroll.vadjustment)
+            this._emojiScroll.vadjustment.value = 0;
     }
 
-    // --- GIFs tab (Giphy) ---
+    _copyEmoji(item, glyph) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, glyph);
+        const updated = recordRecent(this._recent, item.char);
+        this._recent = updated;
+        this._settings.set_strv('recent-emojis', updated);
+        this._showToast(`Copied ${glyph}`);
+    }
+
+    // --- GIFs tab (Giphy + Favorites) ---
 
     _buildGifPane() {
         const pane = new St.BoxLayout({
@@ -374,7 +561,12 @@ class EmojiPage extends Page {
             y_expand: true,
         });
 
-        this._gifStatus = label('', 'isle-emoji-empty');
+        this._gifStatus = label('', 'isle-emoji-empty', {
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+            x_expand: true,
+            y_expand: true,
+        });
         this._gifStatus.hide();
         pane.add_child(this._gifStatus);
 
@@ -386,8 +578,7 @@ class EmojiPage extends Page {
         this._gifScroll = new St.ScrollView({
             style_class: 'isle-emoji-scroll',
             hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true,
+            vscrollbar_policy: St.PolicyType.EXTERNAL,
             x_expand: true,
             y_expand: true,
         });
@@ -421,24 +612,44 @@ class EmojiPage extends Page {
         this._previewCancels.clear();
     }
 
-    async _loadGifs({force = false} = {}) {
+    /** Shows Favorites (when search is empty and favorites exist), empty prompt, or current search results. */
+    _refreshGifView() {
         const apiKey = this._settings.get_string('giphy-api-key').trim();
         const query = this._search.text.trim();
+        if (!query) {
+            if (this._favorites.length) {
+                this._setGifStatus(null);
+                this._renderGifs(this._favorites, {
+                    sectionTitle: 'Favorites',
+                    footer: apiKey ? 'Start typing to search GIFs' : 'Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs',
+                });
+            } else if (!apiKey) {
+                this._setGifStatus('Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs');
+            } else {
+                this._setGifStatus('Start typing to search GIFs');
+            }
+            return;
+        }
+        if (this._gifQuery === query && this._gifItems.length) {
+            this._setGifStatus(null);
+            this._renderGifs(this._gifItems, {footer: 'Powered by GIPHY'});
+        } else {
+            this._searchGifs(query);
+        }
+    }
+
+    async _searchGifs(query) {
+        const trimmed = String(query ?? '').trim();
+        if (!trimmed) {
+            this._refreshGifView();
+            return;
+        }
+        const apiKey = this._settings.get_string('giphy-api-key').trim();
         if (!apiKey) {
-            this._cancelGifFetch();
-            this._cancelPreviews();
-            this._gifItems = [];
-            this._lastGifKey = null;
             this._setGifStatus('Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs');
             return;
         }
-        const cacheKey = `${apiKey}:${query}`;
-        if (!force && cacheKey === this._lastGifKey && this._gifItems.length) {
-            this._setGifStatus(null);
-            return;
-        }
-
-        const url = buildGiphyUrl(apiKey, query);
+        const url = buildGiphyUrl(apiKey, trimmed);
         if (!url)
             return;
 
@@ -446,22 +657,22 @@ class EmojiPage extends Page {
         this._cancelPreviews();
         const cancellable = new Gio.Cancellable();
         this._gifFetchCancel = cancellable;
-        this._setGifStatus(query ? 'Searching Giphy…' : 'Loading trending GIFs…');
+        this._setGifStatus('Searching GIFs…');
 
         try {
             const bytes = await this._httpGetBytes(url, cancellable);
-            if (cancellable.is_cancelled() || this._destroyed)
+            if (cancellable.is_cancelled() || this._destroyed || this._mode !== 'gifs')
                 return;
             const json = JSON.parse(new TextDecoder().decode(bytes.get_data()));
             const items = parseGiphyResponse(json);
-            this._lastGifKey = cacheKey;
+            this._gifQuery = trimmed;
             this._gifItems = items;
             if (!items.length) {
-                this._setGifStatus(query ? `No GIFs found for "${query}"` : 'No trending GIFs available');
+                this._setGifStatus(`No GIFs found for "${trimmed}"`);
                 return;
             }
             this._setGifStatus(null);
-            this._renderGifs(items);
+            this._renderGifs(items, {footer: 'Powered by GIPHY'});
         } catch (err) {
             if (cancellable.is_cancelled() || this._destroyed)
                 return;
@@ -472,9 +683,11 @@ class EmojiPage extends Page {
         }
     }
 
-    _renderGifs(items) {
+    _renderGifs(items, {sectionTitle = null, footer = null} = {}) {
         this._cancelPreviews();
         this._gifGrid.destroy_all_children();
+        if (sectionTitle)
+            this._gifGrid.add_child(label(sectionTitle, 'isle-emoji-section'));
         const cols = this._large ? 4 : 3;
         for (let i = 0; i < items.length; i += cols) {
             const row = new St.BoxLayout({style_class: 'isle-gif-row', x_expand: true});
@@ -485,15 +698,18 @@ class EmojiPage extends Page {
                 row.add_child(new St.Widget({style_class: 'isle-gif-card-spacer', x_expand: true}));
             this._gifGrid.add_child(row);
         }
-        const credit = label('Powered by GIPHY', 'isle-gif-credit');
-        this._gifGrid.add_child(credit);
-        this._gifScroll.vadjustment?.set_value(0);
+        if (footer)
+            this._gifGrid.add_child(label(footer, 'isle-gif-credit'));
+        if (this._gifScroll.vadjustment)
+            this._gifScroll.vadjustment.value = 0;
     }
 
     _buildGifCard(item) {
         const card = new St.Widget({
             style_class: 'isle-gif-card',
             layout_manager: new Clutter.BinLayout(),
+            reactive: true,
+            track_hover: true,
             x_expand: true,
         });
 
@@ -504,7 +720,7 @@ class EmojiPage extends Page {
         });
         card.add_child(frame);
 
-        // Clicking the card preview copies the GIF directly.
+        // Clicking anywhere on the GIF card copies the GIF itself.
         const hitArea = new St.Button({
             style_class: 'isle-gif-hit',
             accessible_name: `Copy GIF: ${item.title}`,
@@ -515,25 +731,46 @@ class EmojiPage extends Page {
         hitArea.connect('clicked', () => this._copyGifBytes(item));
         card.add_child(hitArea);
 
-        // Bottom overlay bar with explicit Copy GIF and Link actions.
+        // Hover-only corner actions: Favorite + Copy Link.
         const actions = new St.BoxLayout({
-            style_class: 'isle-gif-actions',
+            style_class: 'isle-gif-hover-actions',
             x_expand: true,
             y_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-            y_align: Clutter.ActorAlign.END,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.START,
+            visible: false,
+            opacity: 0,
         });
-        const copyGifBtn = pressable(new St.Button({
-            style_class: 'isle-gif-action',
-            label: 'GIF',
-            accessible_name: `Copy GIF image: ${item.title}`,
+
+        const favIcon = new St.Icon({
+            gicon: icon(isFavoriteGif(this._favorites, item.id) ? 'starred-symbolic' : 'non-starred-symbolic'),
+            icon_size: iconSize(12),
+        });
+        const favBtn = pressable(new St.Button({
+            style_class: isFavoriteGif(this._favorites, item.id)
+                ? 'isle-gif-icon-btn isle-gif-fav-active'
+                : 'isle-gif-icon-btn',
+            child: favIcon,
+            accessible_name: 'Favorite GIF',
             can_focus: true,
-            x_expand: true,
         }));
-        copyGifBtn.connect('clicked', () => this._copyGifBytes(item));
+        favBtn.connect('clicked', () => {
+            this._favorites = toggleFavoriteGif(this._favorites, item);
+            this._saveFavorites();
+            const nowFav = isFavoriteGif(this._favorites, item.id);
+            favIcon.gicon = icon(nowFav ? 'starred-symbolic' : 'non-starred-symbolic');
+            if (nowFav)
+                favBtn.add_style_class_name('isle-gif-fav-active');
+            else
+                favBtn.remove_style_class_name('isle-gif-fav-active');
+            this._showToast(nowFav ? 'Saved to Favorites' : 'Removed from Favorites');
+            // If viewing the Favorites empty-state, refresh immediately when unfavorited.
+            if (!this._search.text.trim())
+                this._refreshGifView();
+        });
 
         const copyLinkBtn = pressable(new St.Button({
-            style_class: 'isle-gif-action isle-gif-action-link',
+            style_class: 'isle-gif-icon-btn',
             child: new St.Icon({gicon: icon('isle-link'), icon_size: iconSize(12)}),
             accessible_name: `Copy GIF link: ${item.title}`,
             can_focus: true,
@@ -543,12 +780,55 @@ class EmojiPage extends Page {
             this._showToast('Copied link!');
         });
 
-        actions.add_child(copyGifBtn);
+        actions.add_child(favBtn);
         actions.add_child(copyLinkBtn);
         card.add_child(actions);
 
+        card.connect('notify::hover', () => {
+            actions.remove_all_transitions();
+            if (card.hover) {
+                actions.show();
+                actions.ease({opacity: 255, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+            } else {
+                actions.ease({
+                    opacity: 0,
+                    duration: 120,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => {
+                        if (!card.hover)
+                            actions.hide();
+                    },
+                });
+            }
+        });
+
         this._loadPreviewInto(frame, item);
         return card;
+    }
+
+    _loadFavorites() {
+        try {
+            const file = Gio.File.new_for_path(this._favPath);
+            if (!file.query_exists(null))
+                return [];
+            const [ok, bytes] = file.load_contents(null);
+            if (!ok)
+                return [];
+            return parseFavoriteGifs(new TextDecoder().decode(bytes));
+        } catch {
+            return [];
+        }
+    }
+
+    _saveFavorites() {
+        try {
+            GLib.mkdir_with_parents(this._favDir, 0o755);
+            const file = Gio.File.new_for_path(this._favPath);
+            const data = new TextEncoder().encode(serializeFavoriteGifs(this._favorites));
+            file.replace_contents(data, null, false, Gio.FileCreateFlags.NONE, null);
+        } catch (err) {
+            console.warn(`Isle: could not save favorite GIFs: ${err.message}`);
+        }
     }
 
     async _loadPreviewInto(frame, item) {
@@ -606,7 +886,6 @@ class EmojiPage extends Page {
             this._showToast('Copied GIF!');
         } catch {
             if (!cancellable.is_cancelled() && !this._destroyed) {
-                // Fallback to copying link if GIF download fails.
                 St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, item.shareUrl);
                 this._showToast('Copied link');
             }
