@@ -583,6 +583,12 @@
       <summary>Show Phone Notifications panel</summary>
       <description>Show the Phone Notifications column on the Phone page.</description>
     </key>
+    <key name="gsconnect-left-split" type="i">
+      <range min="30" max="65"/>
+      <default>44</default>
+      <summary>Phone page column split</summary>
+      <description>Percentage of the Phone page width used by the left column (media, clipboard and Quick Share) when Phone Notifications is also shown.</description>
+    </key>
     <key name="gsconnect-extra-height" type="i">
       <range min="0" max="280"/>
       <default>160</default>

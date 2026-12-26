@@ -14,6 +14,9 @@ import {
     isGSConnectMprisName,
     isPhoneSftpUri,
     networkDisplayLabel,
+    phonePositionUs,
+    phoneColumnSplit,
+    closedMediaSource,
     isPhoneNotification,
     parseBatteryState,
     parseConnectivityState,
@@ -145,6 +148,7 @@ test('GSConnect MPRIS detection, metadata parsing, and active phone player selec
         album: 'Hurry Up',
         artUrl: 'file:///tmp/art.jpg',
         lengthUs: 243000000,
+        trackId: '',
     });
 
     const idle = {busName: 'b0', status: 'Stopped', title: ''};
@@ -175,4 +179,27 @@ test('GSConnect LTE is labelled 4G, matching the 4G network-type icon', () => {
     assert.equal(networkDisplayLabel('UMTS', 'network-cellular-3g-symbolic'), '3G');
     assert.equal(networkDisplayLabel('HSPA', 'network-cellular-hspa-symbolic'), 'HSPA');
     assert.equal(networkDisplayLabel('EDGE', 'network-cellular-edge-symbolic'), 'EDGE');
+});
+
+test('phone position advances while playing and stays inside the track', () => {
+    const player = {status: 'Playing', positionUs: 10_000_000, sampledAt: 1_000_000, lengthUs: 20_000_000};
+    assert.equal(phonePositionUs(player, 4_000_000), 13_000_000);
+    assert.equal(phonePositionUs(player, 30_000_000), 20_000_000);
+    assert.equal(phonePositionUs({...player, status: 'Paused'}, 8_000_000), 10_000_000);
+});
+
+test('closed island prefers playing system media, then playing phone media', () => {
+    assert.equal(closedMediaSource({systemPlaying: true, phonePlaying: true}), 'system');
+    assert.equal(closedMediaSource({systemPlaying: false, phonePlaying: true, systemTrack: true}), 'phone');
+    assert.equal(closedMediaSource({systemTrack: true, phoneTrack: true}), 'system');
+    assert.equal(closedMediaSource({phoneTrack: true}), 'phone');
+    assert.equal(closedMediaSource({}), null);
+});
+
+test('phone column split shares width and gives a hidden side the full width', () => {
+    assert.deepEqual(phoneColumnSplit({split: 44, width: 608, spacing: 8}), {left: 264, right: 336, leftPercent: 44});
+    assert.equal(phoneColumnSplit({split: 10, width: 608, spacing: 8}).leftPercent, 30);
+    assert.equal(phoneColumnSplit({split: 90, width: 608, spacing: 8}).leftPercent, 65);
+    assert.deepEqual(phoneColumnSplit({split: 44, width: 600, showRight: false}), {left: 600, right: 0, leftPercent: 100});
+    assert.deepEqual(phoneColumnSplit({split: 44, width: 600, showLeft: false}), {left: 0, right: 600, leftPercent: 0});
 });

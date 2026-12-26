@@ -216,6 +216,7 @@ export function parseMprisMetadata(meta) {
         album: String(rawAlbum ?? '').trim(),
         artUrl: String(rawArt ?? '').trim(),
         lengthUs: Number.isFinite(rawLen) && rawLen > 0 ? rawLen : 0,
+        trackId: String(src['mpris:trackid'] ?? ''),
     };
 }
 
@@ -250,4 +251,47 @@ export function isPhoneSftpUri(uri) {
         return false;
     const port = Number(match[1]);
     return port >= 1739 && port <= 1764;
+}
+
+/** Position now, in microseconds, advanced from the last sample while the phone player is playing. */
+export function phonePositionUs(player, nowUs) {
+    if (!player)
+        return 0;
+    let position = Number(player.positionUs) || 0;
+    if (player.status === 'Playing' && player.sampledAt)
+        position += Math.max(0, nowUs - player.sampledAt);
+    const length = Number(player.lengthUs) || 0;
+    if (length > 0)
+        position = Math.min(position, length);
+    return Math.max(0, position);
+}
+
+/** Which media the closed island should show: system while it plays, else phone while it plays,
+ * else a paused system track, else a paused phone track. */
+export function closedMediaSource({systemPlaying = false, systemTrack = false, phonePlaying = false, phoneTrack = false} = {}) {
+    if (systemPlaying)
+        return 'system';
+    if (phonePlaying)
+        return 'phone';
+    if (systemTrack)
+        return 'system';
+    if (phoneTrack)
+        return 'phone';
+    return null;
+}
+
+/** Left and right column widths for the Phone page.
+ * `split` is the left column share, 30..65. If either side is hidden, the visible side takes the full width. */
+export function phoneColumnSplit({split = 44, width = 0, spacing = 8, showLeft = true, showRight = true} = {}) {
+    const percent = Math.max(30, Math.min(65, Math.round(Number(split) || 44)));
+    const total = Math.max(0, Math.round(Number(width) || 0));
+    if (!showLeft && !showRight)
+        return {left: 0, right: 0, leftPercent: percent};
+    if (!showRight)
+        return {left: total, right: 0, leftPercent: 100};
+    if (!showLeft)
+        return {left: 0, right: total, leftPercent: 0};
+    const inner = Math.max(0, total - Math.max(0, spacing));
+    const left = Math.round(inner * percent / 100);
+    return {left, right: Math.max(0, inner - left), leftPercent: percent};
 }

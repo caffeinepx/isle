@@ -354,6 +354,7 @@ export class Controller {
         this._bmsFollow = new BmsFollow(this._settings, () => this._syncTheme());
         this._syncTheme();
         this._compact = new CompactView(this._daemon, this._settings, this._privacy, this._call);
+        this._compact.setPhoneMedia(this._gsconnect);
         // Two, taking turns: a new alert fades in over the one it replaces, rather than swapping in a frame.
         this._peeks = [new PeekView(), new PeekView()];
         this._peek = this._peeks[0];
@@ -2478,7 +2479,9 @@ export class Controller {
     /** The page of the closed island's sign under the pointer (the timer, the song, the call, the bell), if it has
      * one to open: a click there opens that page rather than the one the island would pick. */
     _pagePointedAt() {
-        const name = this._compact.pageUnder(...global.get_pointer());
+        let name = this._compact.pageUnder(...global.get_pointer());
+        if (name === 'music' && this._compact.phoneDrivesPill)
+            name = 'gsconnect';
         return name && this._expanded.pageNamed(name) && !this._expanded.pageNamed(name).hidden ? name : null;
     }
 

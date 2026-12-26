@@ -171,6 +171,9 @@ export class GSConnectClient extends Signals.EventEmitter {
             artUrl: '',
             lengthUs: 0,
             positionUs: 0,
+            sampledAt: 0,
+            trackId: '',
+            canSeek: false,
             canGoNext: false,
             canGoPrevious: false,
             canPlay: true,
@@ -196,7 +199,24 @@ export class GSConnectClient extends Signals.EventEmitter {
                 this.emit('changed');
             }
         );
-        this._mprisSubs.set(busName, sub);
+        const seeked = this._bus.signal_subscribe(
+            busName,
+            MPRIS_PLAYER_IFACE,
+            'Seeked',
+            MPRIS_PATH,
+            null,
+            Gio.DBusSignalFlags.NONE,
+            (_conn, _sender, _path, _iface, _signal, params) => {
+                if (this._destroyed || !this._mpris.has(busName))
+                    return;
+                const [position] = params.recursiveUnpack();
+                const current = this._mpris.get(busName);
+                current.positionUs = Number(position) || 0;
+                current.sampledAt = GLib.get_monotonic_time();
+                this.emit('position');
+            }
+        );
+        this._mprisSubs.set(busName, [sub, seeked]);
 
         this._bus.call(
             busName,
@@ -259,9 +279,14 @@ export class GSConnectClient extends Signals.EventEmitter {
             player.album = meta.album;
             player.artUrl = meta.artUrl;
             player.lengthUs = meta.lengthUs;
+            player.trackId = meta.trackId || '';
         }
-        if (props.Position !== undefined)
+        if (props.Position !== undefined) {
             player.positionUs = Number(props.Position) || 0;
+            player.sampledAt = GLib.get_monotonic_time();
+        }
+        if (props.CanSeek !== undefined)
+            player.canSeek = Boolean(props.CanSeek);
         if (props.CanGoNext !== undefined)
             player.canGoNext = Boolean(props.CanGoNext);
         if (props.CanGoPrevious !== undefined)
@@ -273,9 +298,10 @@ export class GSConnectClient extends Signals.EventEmitter {
     }
 
     _removeMprisPlayer(busName) {
-        const sub = this._mprisSubs.get(busName);
-        if (sub) {
-            this._bus.signal_unsubscribe(sub);
+        const subs = this._mprisSubs.get(busName);
+        if (subs) {
+            for (const id of Array.isArray(subs) ? subs : [subs])
+                this._bus.signal_unsubscribe(id);
             this._mprisSubs.delete(busName);
         }
         if (this._mpris.delete(busName))
@@ -285,6 +311,90 @@ export class GSConnectClient extends Signals.EventEmitter {
     _clearMprisPlayers() {
         for (const busName of [...this._mpris.keys()])
             this._removeMprisPlayer(busName);
+    }
+
+
+    /** GSConnect reports the last position the phone sent, not a running clock.
+     * A poll that repeats that sample must not reset the local extrapolation. */
+    _acceptPosition(player, next) {
+        const now = GLib.get_monotonic_time();
+        const previous = Number(player.positionUs) || 0;
+        const stale = player.status === 'Playing' && player.sampledAt &&
+            Math.abs(next - previous) < 250000;
+        if (!stale) {
+            player.positionUs = next;
+            player.sampledAt = now;
+        }
+    }
+
+    /** Re-reads Position for one phone player. */
+    refreshPosition(busName) {
+        const player = this._mpris.get(busName);
+        if (!player)
+            return;
+        this._bus.call(
+            busName,
+            MPRIS_PATH,
+            'org.freedesktop.DBus.Properties',
+            'Get',
+            new GLib.Variant('(ss)', [MPRIS_PLAYER_IFACE, 'Position']),
+            new GLib.VariantType('(v)'),
+            Gio.DBusCallFlags.NO_AUTO_START,
+            -1,
+            this._cancellable,
+            (conn, res) => {
+                if (this._destroyed || !this._mpris.has(busName))
+                    return;
+                try {
+                    const [value] = conn.call_finish(res).recursiveUnpack();
+                    const current = this._mpris.get(busName);
+                    this._acceptPosition(current, Number(value) || 0);
+                    this.emit('position');
+                } catch {
+                    // Player may have vanished.
+                }
+            }
+        );
+    }
+
+    /** Seeks a phone player to an absolute position in microseconds. */
+    seekMedia(busName, positionUs) {
+        const player = this._mpris.get(busName);
+        if (!player)
+            return false;
+        const target = Math.max(0, Math.round(positionUs));
+        const now = GLib.get_monotonic_time();
+        let current = Number(player.positionUs) || 0;
+        if (player.status === 'Playing' && player.sampledAt)
+            current += Math.max(0, now - player.sampledAt);
+        player.positionUs = target;
+        player.sampledAt = now;
+        this.emit('position');
+        const useSetPosition = Boolean(player.trackId);
+        const method = useSetPosition ? 'SetPosition' : 'Seek';
+        const signature = useSetPosition ? '(ox)' : '(x)';
+        const args = useSetPosition ? [player.trackId, target] : [Math.round(target - current)];
+        this._bus.call(
+            busName,
+            MPRIS_PATH,
+            MPRIS_PLAYER_IFACE,
+            method,
+            new GLib.Variant(signature, args),
+            null,
+            Gio.DBusCallFlags.NO_AUTO_START,
+            -1,
+            this._cancellable,
+            (conn, res) => {
+                try {
+                    conn.call_finish(res);
+                } catch (e) {
+                    if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.warn(`Isle: phone seek failed: ${e.message}`);
+                }
+                this.refreshPosition(busName);
+            }
+        );
+        return true;
     }
 
     /** Activates a GSConnect device action through the app-level `device` wrapper. */

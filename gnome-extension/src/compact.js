@@ -17,6 +17,7 @@ import * as Palette from './palette.js';
 import * as Cava from './cava.js';
 import {listener} from './cavaCore.js';
 import * as Playback from './playback.js';
+import {closedMediaSource, hasActivePhoneMedia, pickActivePhonePlayer} from './gsconnectRules.js';
 import * as Theme from './theme.js';
 import {watchClock} from './wallClock.js';
 import {leftOf} from './timerRules.js';
@@ -728,7 +729,8 @@ export const CompactView = GObject.registerClass({
 
     /** Picks what each side shows, and emits `width-changed` when the island needs another width. */
     _refresh() {
-        const {nowPlaying, pomodoro} = this._daemon.state;
+        const nowPlaying = this._closedNowPlaying();
+        const {pomodoro} = this._daemon.state;
         const playing = Playback.isPlaying(nowPlaying);
         // A paused song stays until its player closes, a browser's until it is over; none with the Music page left out.
         const hasTrack = Playback.showsClosed(nowPlaying) && !this._settings.get_strv('hidden-pages').includes('music');
@@ -955,7 +957,7 @@ export const CompactView = GObject.registerClass({
 
     /** Bars dance only when on screen, the user is here and the song plays. */
     _syncBars() {
-        const playing = this.mapped && !this._idle && Playback.isPlaying(this._daemon.state.nowPlaying);
+        const playing = this.mapped && !this._idle && Playback.isPlaying(this._closedNowPlaying());
         this._bars.playing = playing;
         // With Settings' "Bars move with the music", cava runs only while the bars dance on screen.
         const follows = playing && this._bars.mapped && this._settings.get_boolean('bars-follow-music');
@@ -1060,5 +1062,45 @@ export const CompactView = GObject.registerClass({
             if (!actor.get_parent())
                 actor.destroy();
         }
+    }
+
+    /** Phone media from GSConnect, set by the controller. */
+    setPhoneMedia(client) {
+        this._gsconnect = client;
+        client?.connectObject('changed', () => this._refresh(), this);
+    }
+
+    _phoneNowPlaying() {
+        const players = this._gsconnect?.mediaPlayers ?? [];
+        const player = pickActivePhonePlayer(players);
+        if (!player || !hasActivePhoneMedia(player))
+            return null;
+        const art = String(player.artUrl ?? '');
+        return {
+            available: true,
+            status: player.status,
+            title: player.title || player.identity || '',
+            artist: player.artist || '',
+            art_path: art.startsWith('file://') ? art.slice(7) : art,
+            resting: false,
+            phone: true,
+        };
+    }
+
+    _closedNowPlaying() {
+        const system = this._daemon.state.nowPlaying;
+        const phone = this._phoneNowPlaying();
+        const source = closedMediaSource({
+            systemPlaying: Playback.isPlaying(system),
+            systemTrack: Playback.showsClosed(system),
+            phonePlaying: phone?.status === 'Playing',
+            phoneTrack: Boolean(phone?.title),
+        });
+        this._phoneDrivesPill = source === 'phone';
+        return source === 'phone' ? phone : system;
+    }
+
+    get phoneDrivesPill() {
+        return Boolean(this._phoneDrivesPill);
     }
 });

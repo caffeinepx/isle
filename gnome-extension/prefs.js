@@ -374,6 +374,7 @@ export default class IslePreferences extends ExtensionPreferences {
             'One-click file picker to send a file to your phone'));
         phoneGroup.add(switchRow(settings, 'gsconnect-show-notifications', 'Phone Notifications panel',
             'Live phone notifications with dismiss and inline reply'));
+        phoneGroup.add(phoneSplitRow(settings));
         phoneGroup.add(steppedHeightRow(settings, 'gsconnect-extra-height'));
         page.add(phoneGroup);
         return page;
@@ -1068,6 +1069,51 @@ function motionRow(settings) {
     scale.connect('value-changed', () => {
         if (!syncing && settings.get_int(key) !== step())
             settings.set_int(key, step());
+    });
+    const changed = settings.connect(`changed::${key}`, sync);
+    row.connect('destroy', () => settings.disconnect(changed));
+    sync();
+    return row;
+}
+
+
+/** Slider for how the Phone page shares width between the left tools and Phone Notifications. */
+function phoneSplitRow(settings) {
+    const key = 'gsconnect-left-split';
+    const [, range] = settings.settings_schema.get_key(key).get_range().recursiveUnpack();
+    const usual = settings.get_default_value(key).unpack();
+    const row = new Adw.ActionRow({
+        title: 'Column split',
+        subtitle: 'Left (Media & Tools) vs. Right (Notifications)',
+    });
+    const scale = new Gtk.Scale({
+        adjustment: new Gtk.Adjustment({lower: range[0], upper: range[1], step_increment: 1, page_increment: 5}),
+        draw_value: false, width_request: 170, valign: Gtk.Align.CENTER,
+    });
+    const ends = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
+    ends.append(new Gtk.Label({label: 'Left', css_classes: ['dim-label', 'caption']}));
+    ends.append(scale);
+    ends.append(new Gtk.Label({label: 'Right', css_classes: ['dim-label', 'caption']}));
+    row.add_suffix(ends);
+    row.activatable_widget = scale;
+    let syncing = false;
+    const describe = value => `${value}% / ${100 - value}%` + (value === usual ? ' (default)' : '');
+    const sync = () => {
+        const value = Math.max(range[0], Math.min(range[1], settings.get_int(key)));
+        if (Math.round(scale.get_value()) !== value) {
+            syncing = true;
+            scale.set_value(value);
+            syncing = false;
+        }
+        row.subtitle = describe(value);
+    };
+    scale.connect('value-changed', () => {
+        if (syncing)
+            return;
+        const target = Math.max(range[0], Math.min(range[1], Math.round(scale.get_value())));
+        if (settings.get_int(key) !== target)
+            settings.set_int(key, target);
+        row.subtitle = describe(target);
     });
     const changed = settings.connect(`changed::${key}`, sync);
     row.connect('destroy', () => settings.disconnect(changed));

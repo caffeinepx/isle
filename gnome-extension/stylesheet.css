@@ -3049,8 +3049,14 @@
   background-color: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.12);
 }
-.isle-phone-pill-flash {
-  background-color: rgba(255, 255, 255, 0.12);
+.isle-phone-pill-sent {
+  background-color: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #4ade80;
+}
+.isle-phone-pill-sent .isle-phone-action-icon,
+.isle-phone-pill-sent .isle-phone-action-label {
+  color: #4ade80;
 }
 .isle-phone-card-icon { color: rgba(255, 255, 255, 0.82); }
 .isle-phone-card-title {
@@ -3059,45 +3065,64 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
-.isle-phone-media-card { spacing: 8px; }
-.isle-phone-media-body { spacing: 10px; }
+.isle-phone-media-card { padding: 12px 14px; }
+.isle-phone-media-stack { spacing: 8px; }
 .isle-phone-media-art {
-  width: 64px;
-  height: 64px;
-  border-radius: 12px;
+  width: 96px;
+  height: 96px;
+  border-radius: 18px;
   background-color: rgba(255, 255, 255, 0.06);
 }
 .isle-phone-media-art-fallback { color: rgba(255, 255, 255, 0.6); }
 .isle-phone-media-info { spacing: 3px; }
 .isle-phone-media-top { spacing: 3px; }
 .isle-phone-media-title {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.94);
-}
-.isle-phone-media-artist {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.55);
-}
-.isle-phone-media-progress {
-  height: 3px;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.12);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.96);
+  text-align: center;
   margin-top: 4px;
 }
-.isle-phone-media-progress-fill {
-  height: 3px;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.78);
+.isle-phone-media-artist {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
 }
-.isle-phone-media-controls { spacing: 2px; }
+.isle-phone-media-seek { spacing: 8px; margin-top: 6px; }
+.isle-phone-media-time {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+  min-width: 28px;
+}
+.isle-phone-media-time-end { text-align: right; }
+.isle-phone-media-progress {
+  height: 14px;
+  border-radius: 999px;
+  background-color: transparent;
+}
+.isle-phone-media-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+.isle-phone-media-progress-fill {
+  height: 4px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.82);
+}
+.isle-phone-media-controls { spacing: 10px; margin-top: 2px; }
 .isle-phone-media-btn {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 999px;
 }
-.isle-phone-media-play { background-color: rgba(255, 255, 255, 0.08); }
+.isle-phone-media-play {
+  width: 42px;
+  height: 42px;
+  background-color: rgba(255, 255, 255, 0.10);
+}
 
 .isle-phone-utility-card { spacing: 0px; padding: 4px 12px; }
 .isle-phone-utility-row {
@@ -3105,7 +3130,6 @@
   padding: 8px 0;
 }
 .isle-phone-utility-actions {
-  width: 158px;
   spacing: 6px;
 }
 .isle-phone-utility-divider {
