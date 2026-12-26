@@ -2,7 +2,7 @@
 // Copyright (C) 2026 zickrian
 
 // Emojis & GIFs page: full offline Unicode emoji picker with persistent skin tones and recents,
-// plus Giphy GIF search with Favorites and hover-only Copy Link / Favorite actions.
+// plus Discord-style masonry Giphy GIF search with Favorites and hover-only Copy Link / Favorite actions.
 
 import Clutter from 'gi://Clutter';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -12,7 +12,7 @@ import GObject from 'gi://GObject';
 import Soup from 'gi://Soup?version=3.0';
 import St from 'gi://St';
 
-import {VERTICAL, iconSize, onUiScale} from '../compat.js';
+import {VERTICAL, iconSize, onUiScale, px} from '../compat.js';
 import {
     EMOJI_CATEGORIES,
     SKIN_TONES,
@@ -24,6 +24,7 @@ import {
 import {
     buildGiphyUrl,
     isFavoriteGif,
+    layoutMasonry,
     parseFavoriteGifs,
     parseGiphyResponse,
     serializeFavoriteGifs,
@@ -47,17 +48,17 @@ class EmojiPage extends Page {
     _init(daemon, settings, size) {
         super._init(daemon, {
             style_class: 'isle-page isle-emoji-page',
-            // Page is an St.Widget, which has no orientation; a vertical box lays the bar and body out in a column.
-            layout_manager: new Clutter.BoxLayout({orientation: Clutter.Orientation.VERTICAL}),
+            // BinLayout lets the skin-tone dropdown float cleanly over the page with zero layout shift.
+            layout_manager: new Clutter.BinLayout(),
             ...size,
         });
-        onUiScale(this, scale => (this.layout_manager.spacing = Math.round(7 * scale)));
         this.name = 'emoji';
         this._settings = settings;
         this._mode = 'emojis';
         this._category = 'smileys';
         this._skinTone = settings.get_string('emoji-skin-tone') || '';
         this._recent = settings.get_strv('recent-emojis') || [];
+        this._extraHeight = settings.get_int('emoji-extra-height');
         this._large = false;
         this._clearingSearch = false;
         this._emojiDirty = true;
@@ -74,11 +75,19 @@ class EmojiPage extends Page {
         this._favPath = GLib.build_filenamev([this._favDir, 'favorite-gifs.json']);
         this._favorites = this._loadFavorites();
 
-        this.add_child(this._buildBar());
-        this.add_child(this._buildToneBar());
-        this.add_child(this._buildCategoryBar());
+        // Main vertical column
+        this._content = new St.BoxLayout({
+            style_class: 'isle-emoji-content',
+            ...VERTICAL,
+            x_expand: true,
+            y_expand: true,
+        });
+        onUiScale(this._content, scale => (this._content.layout_manager.spacing = Math.round(7 * scale)));
+
+        this._content.add_child(this._buildBar());
+        this._content.add_child(this._buildCategoryBar());
         this._divider = new St.Widget({style_class: 'isle-emoji-divider', x_expand: true});
-        this.add_child(this._divider);
+        this._content.add_child(this._divider);
 
         this._body = new St.Widget({
             layout_manager: new Clutter.BinLayout(),
@@ -91,7 +100,7 @@ class EmojiPage extends Page {
         this._body.add_child(this._emojiPane);
         this._body.add_child(this._gifPane);
 
-        // Floating toast inside body so showing feedback never shifts the top bar.
+        // Floating toast inside body so feedback never shifts the top bar.
         this._toast = label('', 'isle-emoji-toast', {
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.END,
@@ -102,7 +111,11 @@ class EmojiPage extends Page {
         this._toast.opacity = 0;
         this._toast.hide();
         this._body.add_child(this._toast);
-        this.add_child(this._body);
+        this._content.add_child(this._body);
+
+        this.add_child(this._content);
+        // Floating skin-tone dropdown anchored beneath the 👋 ▾ button (no layout shift).
+        this.add_child(this._buildTonePopover());
 
         this._syncCategoryButtons();
         this._syncToneButtons();
@@ -112,6 +125,13 @@ class EmojiPage extends Page {
             'changed::giphy-api-key', () => {
                 if (this._mode === 'gifs' && this.active)
                     this._refreshGifView();
+            },
+            'changed::emoji-extra-height', () => {
+                const next = this._settings.get_int('emoji-extra-height');
+                if (next !== this._extraHeight) {
+                    this._extraHeight = next;
+                    this.emit('extra-height-changed');
+                }
             },
             'changed::emoji-skin-tone', () => {
                 const next = this._settings.get_string('emoji-skin-tone') || '';
@@ -137,14 +157,13 @@ class EmojiPage extends Page {
     }
 
     get extraHeight() {
-        return this._large ? 64 : 96;
+        return this._extraHeight;
     }
 
     onPageHeight(height) {
         const isLarge = height - this.extraHeight >= LARGE_THRESHOLD_HEIGHT;
         if (isLarge !== this._large) {
             this._large = isLarge;
-            this.emit('extra-height-changed');
             this._emojiDirty = true;
             if (this.active) {
                 if (this._mode === 'emojis')
@@ -166,7 +185,7 @@ class EmojiPage extends Page {
 
     onDeactivate() {
         this.emit('request-keyboard', false);
-        this._toneBar.hide();
+        this._tonePopover.hide();
         this._resetSearchAndGifs();
     }
 
@@ -207,7 +226,10 @@ class EmojiPage extends Page {
         this._search.connect('secondary-icon-clicked', () => this._clearSearch());
 
         const clutterText = this._search.clutter_text;
-        clutterText.connect('key-focus-in', () => this.emit('request-keyboard', true));
+        clutterText.connect('key-focus-in', () => {
+            this._tonePopover.hide();
+            this.emit('request-keyboard', true);
+        });
         clutterText.connect('key-focus-out', () => this.emit('request-keyboard', false));
         clutterText.connect('text-changed', () => this._onSearchChanged());
         clutterText.connect('activate', () => {
@@ -220,6 +242,10 @@ class EmojiPage extends Page {
             if (event.type() !== Clutter.EventType.KEY_PRESS)
                 return Clutter.EVENT_PROPAGATE;
             if (event.get_key_symbol() === Clutter.KEY_Escape) {
+                if (this._tonePopover.visible) {
+                    this._tonePopover.hide();
+                    return Clutter.EVENT_STOP;
+                }
                 if (this._search.text)
                     this._clearSearch();
                 else
@@ -230,7 +256,7 @@ class EmojiPage extends Page {
         });
         bar.add_child(this._search);
 
-        // Skin tone selector button (👋 ▾), matching the reference layout.
+        // Skin tone selector button (👋 ▾).
         const toneBox = new St.BoxLayout({style_class: 'isle-emoji-tone-box'});
         this._toneSample = label(skinToneSample(this._skinTone), 'isle-emoji-tone-glyph');
         const caret = new St.Icon({
@@ -249,26 +275,29 @@ class EmojiPage extends Page {
             y_align: Clutter.ActorAlign.CENTER,
         }));
         this._toneButton.connect('clicked', () => {
-            this._toneBar.visible = !this._toneBar.visible;
+            this._tonePopover.visible = !this._tonePopover.visible;
         });
         bar.add_child(this._toneButton);
 
-        // GIF mode toggle button, styled after Calendar's world clock toggle.
-        this._gifToggle = iconButton('isle-image', 'isle-button-flat isle-cal-world-toggle isle-emoji-gif-toggle',
+        // GIF mode toggle button, styled after Calendar's world clock toggle with custom thin-stroke GIF icon.
+        this._gifToggle = iconButton('isle-gif', 'isle-button-flat isle-cal-world-toggle isle-emoji-gif-toggle',
             () => this._setMode(this._mode === 'gifs' ? 'emojis' : 'gifs'),
-            {size: 14, accessibleName: 'Toggle GIF search'});
+            {size: 16, accessibleName: 'Toggle GIF search'});
         this._gifToggle.y_align = Clutter.ActorAlign.CENTER;
-        this._gifToggle.child.opacity = 150;
+        this._gifToggle.child.opacity = 165;
         bar.add_child(this._gifToggle);
 
         return bar;
     }
 
-    _buildToneBar() {
-        this._toneBar = new St.BoxLayout({
-            style_class: 'isle-emoji-tone-bar',
-            x_expand: true,
+    /** Floating skin-tone dropdown anchored beneath the 👋 ▾ button so opening it never shifts page content. */
+    _buildTonePopover() {
+        this._tonePopover = new St.BoxLayout({
+            style_class: 'isle-emoji-tone-popover',
             x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.START,
+            x_expand: true,
+            y_expand: true,
             visible: false,
         });
         this._toneButtons = new Map();
@@ -284,9 +313,9 @@ class EmojiPage extends Page {
             }));
             btn.connect('clicked', () => this._selectSkinTone(tone.id));
             this._toneButtons.set(tone.id, btn);
-            this._toneBar.add_child(btn);
+            this._tonePopover.add_child(btn);
         }
-        return this._toneBar;
+        return this._tonePopover;
     }
 
     _selectSkinTone(toneId) {
@@ -294,7 +323,7 @@ class EmojiPage extends Page {
         this._settings.set_string('emoji-skin-tone', toneId);
         this._toneSample.text = skinToneSample(toneId);
         this._syncToneButtons();
-        this._toneBar.hide();
+        this._tonePopover.hide();
         this._renderEmojis();
     }
 
@@ -326,6 +355,7 @@ class EmojiPage extends Page {
                 can_focus: true,
             }));
             btn.connect('clicked', () => {
+                this._tonePopover.hide();
                 if (this._search.text) {
                     this._clearingSearch = true;
                     this._search.text = '';
@@ -357,14 +387,14 @@ class EmojiPage extends Page {
         this._divider.visible = !isGifs;
         this._toneButton.visible = !isGifs;
         if (isGifs)
-            this._toneBar.hide();
-        this._search.hint_text = isGifs ? 'Search GIFs…' : 'Search emojis…';
+            this._tonePopover.hide();
+        this._search.hint_text = isGifs ? 'Search Giphy…' : 'Search emojis…';
         if (isGifs) {
             this._gifToggle.add_style_pseudo_class('checked');
             this._gifToggle.child.opacity = 255;
         } else {
             this._gifToggle.remove_style_pseudo_class('checked');
-            this._gifToggle.child.opacity = 150;
+            this._gifToggle.child.opacity = 165;
         }
     }
 
@@ -372,6 +402,7 @@ class EmojiPage extends Page {
         if (mode === this._mode)
             return;
         this._mode = mode;
+        this._tonePopover.hide();
         this._resetSearchAndGifs();
         this._syncModeUi();
         if (mode === 'emojis')
@@ -492,7 +523,10 @@ class EmojiPage extends Page {
                     can_focus: true,
                     x_expand: true,
                 }));
-                cell.connect('clicked', () => this._copyEmoji(item, glyph));
+                cell.connect('clicked', () => {
+                    this._tonePopover.hide();
+                    this._copyEmoji(item, glyph);
+                });
                 row.add_child(cell);
             }
             for (let pad = slice.length; pad < cols; pad++)
@@ -509,11 +543,10 @@ class EmojiPage extends Page {
 
         if (query) {
             const items = filterEmojis(query, this._category, this._recent);
-            if (!items.length) {
+            if (!items.length)
                 this._emojiGrid.add_child(label(`No emojis match "${query}"`, 'isle-emoji-empty'));
-            } else {
+            else
                 this._appendEmojiSection('Search Results', items, cols);
-            }
             if (this._emojiScroll.vadjustment)
                 this._emojiScroll.vadjustment.value = 0;
             return;
@@ -530,7 +563,6 @@ class EmojiPage extends Page {
             return;
         }
 
-        // Show a compact 1-row Recent section above the active category, matching the reference design.
         const recents = filterEmojis('', 'recent', this._recent).slice(0, cols);
         if (recents.length)
             this._appendEmojiSection('Recent', recents, cols);
@@ -551,7 +583,7 @@ class EmojiPage extends Page {
         this._showToast(`Copied ${glyph}`);
     }
 
-    // --- GIFs tab (Giphy + Favorites) ---
+    // --- GIFs tab (Giphy + Favorites, Discord-style masonry) ---
 
     _buildGifPane() {
         const pane = new St.BoxLayout({
@@ -612,17 +644,14 @@ class EmojiPage extends Page {
         this._previewCancels.clear();
     }
 
-    /** Shows Favorites (when search is empty and favorites exist), empty prompt, or current search results. */
+    /** Shows Favorites (no hint footer) when search is empty and favorites exist, else empty prompt or results. */
     _refreshGifView() {
         const apiKey = this._settings.get_string('giphy-api-key').trim();
         const query = this._search.text.trim();
         if (!query) {
             if (this._favorites.length) {
                 this._setGifStatus(null);
-                this._renderGifs(this._favorites, {
-                    sectionTitle: 'Favorites',
-                    footer: apiKey ? 'Start typing to search GIFs' : 'Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs',
-                });
+                this._renderGifs(this._favorites, {sectionTitle: 'Favorites', centeredTitle: true});
             } else if (!apiKey) {
                 this._setGifStatus('Add a Giphy API key in Isle Settings → Pages → Emoji & GIFs');
             } else {
@@ -657,7 +686,7 @@ class EmojiPage extends Page {
         this._cancelPreviews();
         const cancellable = new Gio.Cancellable();
         this._gifFetchCancel = cancellable;
-        this._setGifStatus('Searching GIFs…');
+        this._setGifStatus('Searching Giphy…');
 
         try {
             const bytes = await this._httpGetBytes(url, cancellable);
@@ -683,34 +712,46 @@ class EmojiPage extends Page {
         }
     }
 
-    _renderGifs(items, {sectionTitle = null, footer = null} = {}) {
+    _renderGifs(items, {sectionTitle = null, centeredTitle = false, footer = null} = {}) {
         this._cancelPreviews();
         this._gifGrid.destroy_all_children();
-        if (sectionTitle)
-            this._gifGrid.add_child(label(sectionTitle, 'isle-emoji-section'));
-        const cols = this._large ? 4 : 3;
-        for (let i = 0; i < items.length; i += cols) {
-            const row = new St.BoxLayout({style_class: 'isle-gif-row', x_expand: true});
-            const slice = items.slice(i, i + cols);
-            for (const item of slice)
-                row.add_child(this._buildGifCard(item));
-            for (let pad = slice.length; pad < cols; pad++)
-                row.add_child(new St.Widget({style_class: 'isle-gif-card-spacer', x_expand: true}));
-            this._gifGrid.add_child(row);
+        if (sectionTitle) {
+            this._gifGrid.add_child(label(sectionTitle,
+                centeredTitle ? 'isle-emoji-section isle-gif-favorites-title' : 'isle-emoji-section',
+                centeredTitle ? {x_align: Clutter.ActorAlign.CENTER, x_expand: true} : {}));
         }
+
+        const cols = this._large ? 4 : 3;
+        const approxColWidth = this._large ? 162 : 178;
+        const columns = layoutMasonry(items, cols, approxColWidth, {gap: 8, minHeight: 74, maxHeight: 190});
+        const masonry = new St.BoxLayout({style_class: 'isle-gif-masonry', x_expand: true});
+        for (const colItems of columns) {
+            const col = new St.BoxLayout({
+                style_class: 'isle-gif-col',
+                ...VERTICAL,
+                x_expand: true,
+                y_align: Clutter.ActorAlign.START,
+            });
+            for (const entry of colItems)
+                col.add_child(this._buildGifCard(entry.item, entry.height));
+            masonry.add_child(col);
+        }
+        this._gifGrid.add_child(masonry);
+
         if (footer)
             this._gifGrid.add_child(label(footer, 'isle-gif-credit'));
         if (this._gifScroll.vadjustment)
             this._gifScroll.vadjustment.value = 0;
     }
 
-    _buildGifCard(item) {
+    _buildGifCard(item, cardHeight) {
         const card = new St.Widget({
             style_class: 'isle-gif-card',
             layout_manager: new Clutter.BinLayout(),
             reactive: true,
             track_hover: true,
             x_expand: true,
+            height: px(cardHeight),
         });
 
         const frame = new St.Widget({
@@ -731,49 +772,48 @@ class EmojiPage extends Page {
         hitArea.connect('clicked', () => this._copyGifBytes(item));
         card.add_child(hitArea);
 
-        // Hover-only corner actions: Favorite + Copy Link.
+        // Always allocated (opacity-only toggle) so hovering NEVER triggers a layout/size jump.
         const actions = new St.BoxLayout({
             style_class: 'isle-gif-hover-actions',
             x_expand: true,
             y_expand: true,
             x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.START,
-            visible: false,
             opacity: 0,
         });
 
+        const isFav = isFavoriteGif(this._favorites, item.id);
         const favIcon = new St.Icon({
-            gicon: icon(isFavoriteGif(this._favorites, item.id) ? 'starred-symbolic' : 'non-starred-symbolic'),
+            gicon: icon(isFav ? 'isle-star-fill' : 'isle-star'),
             icon_size: iconSize(12),
         });
         const favBtn = pressable(new St.Button({
-            style_class: isFavoriteGif(this._favorites, item.id)
-                ? 'isle-gif-icon-btn isle-gif-fav-active'
-                : 'isle-gif-icon-btn',
+            style_class: isFav ? 'isle-gif-icon-btn isle-gif-fav-active' : 'isle-gif-icon-btn',
             child: favIcon,
             accessible_name: 'Favorite GIF',
             can_focus: true,
+            reactive: false,
         }));
         favBtn.connect('clicked', () => {
             this._favorites = toggleFavoriteGif(this._favorites, item);
             this._saveFavorites();
             const nowFav = isFavoriteGif(this._favorites, item.id);
-            favIcon.gicon = icon(nowFav ? 'starred-symbolic' : 'non-starred-symbolic');
+            favIcon.gicon = icon(nowFav ? 'isle-star-fill' : 'isle-star');
             if (nowFav)
                 favBtn.add_style_class_name('isle-gif-fav-active');
             else
                 favBtn.remove_style_class_name('isle-gif-fav-active');
             this._showToast(nowFav ? 'Saved to Favorites' : 'Removed from Favorites');
-            // If viewing the Favorites empty-state, refresh immediately when unfavorited.
             if (!this._search.text.trim())
                 this._refreshGifView();
         });
 
         const copyLinkBtn = pressable(new St.Button({
             style_class: 'isle-gif-icon-btn',
-            child: new St.Icon({gicon: icon('isle-link'), icon_size: iconSize(12)}),
+            child: new St.Icon({gicon: icon('isle-gif-link'), icon_size: iconSize(12)}),
             accessible_name: `Copy GIF link: ${item.title}`,
             can_focus: true,
+            reactive: false,
         }));
         copyLinkBtn.connect('clicked', () => {
             St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, item.shareUrl);
@@ -785,21 +825,15 @@ class EmojiPage extends Page {
         card.add_child(actions);
 
         card.connect('notify::hover', () => {
+            const hovered = card.hover;
+            favBtn.reactive = hovered;
+            copyLinkBtn.reactive = hovered;
             actions.remove_all_transitions();
-            if (card.hover) {
-                actions.show();
-                actions.ease({opacity: 255, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-            } else {
-                actions.ease({
-                    opacity: 0,
-                    duration: 120,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        if (!card.hover)
-                            actions.hide();
-                    },
-                });
-            }
+            actions.ease({
+                opacity: hovered ? 255 : 0,
+                duration: 120,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+            });
         });
 
         this._loadPreviewInto(frame, item);

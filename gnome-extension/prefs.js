@@ -351,8 +351,9 @@ export default class IslePreferences extends ExtensionPreferences {
         page.add(weather);
         const emoji = new Adw.PreferencesGroup({
             title: 'Emoji & GIFs',
-            description: 'Add a free API key from developers.giphy.com to browse and search GIFs.',
+            description: 'Expand the island height for browsing emojis and GIFs, and add your own Giphy API key from developers.giphy.com.',
         });
+        emoji.add(emojiHeightRow(settings));
         const giphyKey = new Adw.PasswordEntryRow({title: 'Giphy API key'});
         settings.bind('giphy-api-key', giphyKey, 'text', Gio.SettingsBindFlags.DEFAULT);
         emoji.add(giphyKey);
@@ -1049,6 +1050,56 @@ function motionRow(settings) {
     scale.connect('value-changed', () => {
         if (!syncing && settings.get_int(key) !== step())
             settings.set_int(key, step());
+    });
+    const changed = settings.connect(`changed::${key}`, sync);
+    row.connect('destroy', () => settings.disconnect(changed));
+    sync();
+    return row;
+}
+
+/** Snappy stepped slider for how much taller the island expands on the Emoji & GIFs page (steps of 40 px). */
+function emojiHeightRow(settings) {
+    const key = 'emoji-extra-height';
+    const [, range] = settings.settings_schema.get_key(key).get_range().recursiveUnpack();
+    const usual = settings.get_default_value(key).unpack();
+    const stepSize = 40;
+    const row = new Adw.ActionRow({title: 'Expanded height'});
+    const scale = new Gtk.Scale({
+        adjustment: new Gtk.Adjustment({lower: range[0], upper: range[1], step_increment: stepSize, page_increment: stepSize * 2}),
+        draw_value: false, width_request: 170, valign: Gtk.Align.CENTER,
+    });
+    for (let mark = range[0]; mark <= range[1]; mark += stepSize)
+        scale.add_mark(mark, Gtk.PositionType.BOTTOM, null);
+    const ends = new Gtk.Box({spacing: 6, valign: Gtk.Align.CENTER});
+    ends.append(new Gtk.Label({label: 'Compact', css_classes: ['dim-label', 'caption']}));
+    ends.append(scale);
+    ends.append(new Gtk.Label({label: 'Tall', css_classes: ['dim-label', 'caption']}));
+    row.add_suffix(ends);
+    row.activatable_widget = scale;
+    const snapped = () => Math.round(scale.get_value() / stepSize) * stepSize;
+    let syncing = false;
+    const sync = () => {
+        const value = settings.get_int(key);
+        if (snapped() !== value) {
+            syncing = true;
+            scale.set_value(value);
+            syncing = false;
+        }
+        row.subtitle = value === 0
+            ? 'Standard island height'
+            : `+${value} px taller${value === usual ? ' (default)' : ''}`;
+    };
+    scale.connect('value-changed', () => {
+        if (syncing)
+            return;
+        const target = snapped();
+        if (scale.get_value() !== target) {
+            syncing = true;
+            scale.set_value(target);
+            syncing = false;
+        }
+        if (settings.get_int(key) !== target)
+            settings.set_int(key, target);
     });
     const changed = settings.connect(`changed::${key}`, sync);
     row.connect('destroy', () => settings.disconnect(changed));

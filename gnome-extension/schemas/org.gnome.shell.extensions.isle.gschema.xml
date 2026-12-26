@@ -542,6 +542,12 @@
       <summary>Recent emojis</summary>
       <description>Recently copied base emojis shown in the Recent section of the Emoji page.</description>
     </key>
+    <key name="emoji-extra-height" type="i">
+      <range min="0" max="280"/>
+      <default>120</default>
+      <summary>Extra height for the Emoji &amp; GIFs page</summary>
+      <description>Additional height in pixels added to the island while viewing the Emoji &amp; GIFs page.</description>
+    </key>
     <key name="shortcut-apps" type="as">
       <default>[]</default>
       <summary>Shortcut to the Apps page</summary>

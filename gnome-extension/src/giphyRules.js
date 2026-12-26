@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Pure Giphy API URL building, response parsing, and GIF favorites persistence helpers.
+// Pure Giphy API URL building, response parsing, masonry layout, and GIF favorites persistence helpers.
 // Kept apart from GNOME so tests run it anywhere (tests/).
 
 export const GIPHY_BASE = 'https://api.giphy.com/v1/gifs';
@@ -69,6 +69,27 @@ export function parseGiphyResponse(payload) {
         });
     }
     return items;
+}
+
+/** Places GIF items into `columnCount` masonry columns (shortest-column-first), preserving natural aspect ratios. */
+export function layoutMasonry(items, columnCount, colWidth, {gap = 8, minHeight = 72, maxHeight = 200} = {}) {
+    const count = Math.max(1, Math.floor(columnCount) || 1);
+    const columns = Array.from({length: count}, () => []);
+    const heights = new Array(count).fill(0);
+    for (const item of items ?? []) {
+        const w = Math.max(1, Number(item?.width) || 200);
+        const h = Math.max(1, Number(item?.height) || 150);
+        const natural = Math.round(colWidth * (h / w));
+        const clamped = Math.max(minHeight, Math.min(maxHeight, natural));
+        let shortest = 0;
+        for (let i = 1; i < count; i++) {
+            if (heights[i] < heights[shortest])
+                shortest = i;
+        }
+        columns[shortest].push({item, height: clamped});
+        heights[shortest] += clamped + gap;
+    }
+    return columns;
 }
 
 /** Whether `id` is in the saved `favorites` array. */

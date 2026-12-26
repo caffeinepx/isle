@@ -47,7 +47,7 @@ export const TABS = {
     shelf: {icon: 'isle-shelf', label: 'Shelf'},
     calendar: {icon: 'isle-calendar', label: 'Calendar'},
     weather: {icon: 'isle-sun', label: 'Weather'},
-    emoji: {icon: 'face-smile-symbolic', filled: 'face-smile-symbolic', label: 'Emoji'},
+    emoji: {icon: 'isle-emoji', label: 'Emoji'},
     apps: {icon: 'isle-apps', label: 'Apps'},
     devices: {icon: 'isle-headphones', label: 'Devices'},
     usage: {icon: 'isle-gauge', label: 'Usage'},

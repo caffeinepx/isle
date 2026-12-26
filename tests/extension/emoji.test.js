@@ -19,6 +19,7 @@ import {
     GIPHY_BASE,
     buildGiphyUrl,
     isFavoriteGif,
+    layoutMasonry,
     parseFavoriteGifs,
     parseGiphyResponse,
     serializeFavoriteGifs,
@@ -158,4 +159,18 @@ test('emoji page is registered in DEFAULT_ORDER after weather', () => {
     assert.equal(DEFAULT_ORDER.indexOf('emoji'), DEFAULT_ORDER.indexOf('weather') + 1);
     const migrated = pageOrder(['home', 'weather', 'music']);
     assert.equal(migrated.indexOf('emoji'), migrated.indexOf('weather') + 1);
+});
+
+test('layoutMasonry places GIFs into shortest column with clamped natural aspect ratio', () => {
+    const items = [
+        {id: 'tall', width: 100, height: 200},   // 2:1 -> 160 * 2 = 320 -> clamped to 190
+        {id: 'wide', width: 200, height: 50},    // 1:4 -> 160 * 0.25 = 40 -> clamped to 74
+        {id: 'sq', width: 100, height: 100},     // 1:1 -> 160
+        {id: 'next', width: 200, height: 150},   // 3:4 -> 120, goes into shortest column (col 1 with 'wide')
+    ];
+    const cols = layoutMasonry(items, 3, 160, {gap: 8, minHeight: 74, maxHeight: 190});
+    assert.equal(cols.length, 3);
+    assert.deepEqual(cols[0].map(e => [e.item.id, e.height]), [['tall', 190]]);
+    assert.deepEqual(cols[1].map(e => [e.item.id, e.height]), [['wide', 74], ['next', 120]]);
+    assert.deepEqual(cols[2].map(e => [e.item.id, e.height]), [['sq', 160]]);
 });
