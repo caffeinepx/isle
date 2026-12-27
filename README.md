@@ -1,16 +1,21 @@
 <div align="center">
 
-# Isle — personal fork
+<img src="icon.png" width="120" alt="Isle icon">
 
-**Caffeine's personal fork of [Isle](https://github.com/zickrian/isle), on the `personal` branch.**
+# Isle
 
-Built on upstream 1.9.2, with custom pages, visual tweaks, and daemon upgrades.
+**A personal fork of the notch-style island for GNOME.**
 
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-![GNOME Shell 46–51](https://img.shields.io/badge/GNOME%20Shell-46%E2%80%9351-4a86cf.svg)
-![Rust 1.92+](https://img.shields.io/badge/Rust-1.92%2B-orange.svg)
+<a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/github/license/caffeinepx/isle"></a>
+<img alt="GNOME" src="https://img.shields.io/badge/platform-GNOME-4A86CF?logo=gnome&logoColor=white">
+<img alt="GNOME Shell 46–51" src="https://img.shields.io/badge/GNOME%20Shell-46%E2%80%9351-4A86CF">
+<img alt="Rust" src="https://img.shields.io/badge/built%20with-Rust-DEA584?logo=rust&logoColor=black">
+<img alt="GJS" src="https://img.shields.io/badge/GJS-extension-F7DF1E?logo=javascript&logoColor=black">
+<img alt="personal branch" src="https://img.shields.io/badge/branch-personal-4A86CF">
 
 </div>
+
+Caffeine's personal fork of [Isle](https://github.com/zickrian/isle), on the `personal` branch. Built on upstream 1.9.2, with custom pages, visual tweaks, and daemon upgrades.
 
 This branch is [caffeinepx/isle](https://github.com/caffeinepx/isle) (`personal`). For standard Isle features, settings, and documentation, see upstream [zickrian/isle](https://github.com/zickrian/isle).
 
